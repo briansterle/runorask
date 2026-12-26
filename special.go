@@ -45,13 +45,12 @@ var wrappers = map[string]string{
 }
 
 func (p *call) wrapper(valued string) {
-	takes := set(valued)
 	args := p.args
 	for len(args) > 0 && strings.HasPrefix(args[0].s, "-") {
 		if p.name == "command" && (args[0].s == "-v" || args[0].s == "-V") {
 			return
 		}
-		if takes[args[0].s] && len(args) > 1 {
+		if in(valued, args[0].s) && len(args) > 1 {
 			if args[0].s == "-o" && (p.name == "time" || p.name == "strace" || p.name == "ltrace") {
 				p.writes(args[1].s)
 			}
@@ -252,7 +251,7 @@ func (p *call) xargs() {
 		args = args[1:]
 		if strings.HasPrefix(a, "--") {
 			name, value, has := strings.Cut(a, "=")
-			if !has && set("--max-args --max-procs --delimiter --arg-file --max-chars --max-lines")[name] && len(args) > 0 {
+			if !has && in("--max-args --max-procs --delimiter --arg-file --max-chars --max-lines", name) && len(args) > 0 {
 				value, args = args[0].s, args[1:]
 			}
 			if name == "--replace" {
@@ -301,7 +300,7 @@ func (p *call) each(args arglist, mark, value string) {
 func (p *call) parallel() {
 	args := p.args
 	for len(args) > 0 && strings.HasPrefix(args[0].s, "-") {
-		if set("-j -a -n -N --jobs --colsep --delay --timeout --joblog")[args[0].s] && len(args) > 1 {
+		if in("-j -a -n -N --jobs --colsep --delay --timeout --joblog", args[0].s) && len(args) > 1 {
 			args = args[1:]
 		}
 		args = args[1:]
@@ -660,7 +659,7 @@ func (p *call) tar() {
 	}
 	o := parse(args, "-f -C -T -X -b -I --file --directory --exclude --files-from --exclude-from --use-compress-program --to-command")
 	for _, x := range o.values("-I --use-compress-program") {
-		if !set("gzip pigz bzip2 pbzip2 xz zstd lz4 lzma zstdmt")[programName(strings.Fields(x + " x")[0])] {
+		if !in("gzip pigz bzip2 pbzip2 xz zstd lz4 lzma zstdmt", programName(strings.Fields(x + " x")[0])) {
 			p.why("runs another program")
 		}
 	}
@@ -779,7 +778,7 @@ func (p *call) python() {
 			continue
 		case s == "-m":
 			if i+1 < len(p.args) && isKnown(p.args[i+1].s) {
-				if set("pip pipx uv poetry twine ansible conda")[p.args[i+1].s] {
+				if in("pip pipx uv poetry twine ansible conda", p.args[i+1].s) {
 					p.run(p.args[i+1:])
 				}
 			}
@@ -1192,7 +1191,6 @@ func (p *call) uv() {
 	}
 	switch o.rest[0] {
 	case "run":
-		takes := set(valued)
 		args := p.args
 		for i := 0; i < len(args); i++ {
 			if args[i].s != "run" {
@@ -1203,7 +1201,7 @@ func (p *call) uv() {
 					p.run(append(arglist{{s: "python"}}, args...))
 					return
 				}
-				if takes[args[0].s] && len(args) > 1 {
+				if in(valued, args[0].s) && len(args) > 1 {
 					args = args[1:]
 				}
 			}
@@ -1305,7 +1303,7 @@ func (p *call) iptables() {
 
 func (p *call) ip() {
 	for i, a := range p.args {
-		if i > 0 && set("add del delete set change replace flush append")[a.s] {
+		if i > 0 && in("add del delete set change replace flush append", a.s) {
 			p.why(services)
 			return
 		}

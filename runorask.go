@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"mvdan.cc/sh/v3/syntax"
 )
@@ -196,13 +197,26 @@ func (c *checker) script(st *state, text string) {
 		return
 	}
 	defer func() { c.depth-- }()
-	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(text), "")
+	file, err := parseBash(text)
 	if err != nil {
 		c.ask("", "bash could not parse this: "+err.Error())
 		return
 	}
 	c.stmts(st, file.Stmts)
 	c.leftovers(st, file)
+}
+
+var (
+	unused  = *syntax.NewParser(syntax.Variant(syntax.LangBash))
+	parsers = sync.Pool{New: func() any { return new(syntax.Parser) }}
+)
+
+// parseBash reuses parsers, which are large. Each one starts as a copy of an unused one, so no command affects the next.
+func parseBash(text string) (*syntax.File, error) {
+	p := parsers.Get().(*syntax.Parser)
+	defer parsers.Put(p)
+	*p = unused
+	return p.Parse(strings.NewReader(text), "")
 }
 
 // leftovers judges the $(...) and <(...) in places that the walk does not evaluate, such as arithmetic.
@@ -426,6 +440,10 @@ func (c *checker) assign(st *state, a *syntax.Assign) {
 
 // call judges one simple command, once for each way to fill in its variables.
 func (c *checker) call(st *state, cmd *syntax.CallExpr, in input) {
+	if len(st.vars) == 0 {
+		c.simple(st, cmd, in)
+		return
+	}
 	ways := []*state{st}
 	seen := map[string]bool{}
 	syntax.Walk(cmd, func(n syntax.Node) bool {
@@ -468,7 +486,7 @@ func (c *checker) call(st *state, cmd *syntax.CallExpr, in input) {
 func (c *checker) simple(st *state, cmd *syntax.CallExpr, in input) {
 	args := c.words(st, cmd.Args)
 	target := st
-	if len(cmd.Args) > 0 {
+	if len(cmd.Args) > 0 && len(cmd.Assigns) > 0 {
 		target = st.copy() // the variables before a program only count for that program
 	}
 	for _, a := range cmd.Assigns {

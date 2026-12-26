@@ -125,7 +125,6 @@ type parsed struct {
 func (p *call) parse(valued string) parsed { return parse(p.args.texts(), valued) }
 
 func parse(args []string, valued string) (out parsed) {
-	takes := set(valued)
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		next := func() string {
@@ -141,20 +140,20 @@ func parse(args []string, valued string) (out parsed) {
 			return
 		case len(a) < 2 || a[0] != '-':
 			out.rest = append(out.rest, a)
-		case takes[a]:
+		case in(valued, a):
 			out.options = append(out.options, option{a, next()})
 		case strings.HasPrefix(a, "--"):
 			name, value, _ := strings.Cut(a, "=")
 			out.options = append(out.options, option{name, value})
 		default:
 			out.options = append(out.options, option{a, ""})
-			if attached := a[:2]; takes[attached] { // such as -C/etc
+			if attached := a[:2]; in(valued, attached) { // such as -C/etc
 				out.options = append(out.options, option{attached, a[2:]})
 				continue
 			}
 			for j := 1; j < len(a); j++ {
 				one := "-" + a[j:j+1]
-				if !takes[one] {
+				if !in(valued, one) {
 					if len(a) > 2 {
 						out.options = append(out.options, option{one, ""})
 					}
@@ -172,6 +171,16 @@ func parse(args []string, valued string) (out parsed) {
 	return
 }
 
+// in reports whether a list such as "-a -b" has this word.
+func in(list, word string) bool {
+	for w := range strings.FieldsSeq(list) {
+		if w == word {
+			return true
+		}
+	}
+	return false
+}
+
 func set(words string) map[string]bool {
 	out := map[string]bool{}
 	for _, w := range strings.Fields(words) {
@@ -182,7 +191,7 @@ func set(words string) map[string]bool {
 
 // has reports whether one of the options is there. Programs accept the start of a long option, so --del counts as --delete.
 func (o parsed) has(names string) bool {
-	for _, n := range strings.Fields(names) {
+	for n := range strings.FieldsSeq(names) {
 		for _, x := range o.options {
 			if x.name == n || (len(x.name) > 3 && strings.HasPrefix(x.name, "--") && strings.HasPrefix(n, x.name)) {
 				return true
@@ -193,9 +202,8 @@ func (o parsed) has(names string) bool {
 }
 
 func (o parsed) values(names string) (out []string) {
-	want := set(names)
 	for _, x := range o.options {
-		if want[x.name] && x.value != "" {
+		if in(names, x.name) && x.value != "" {
 			out = append(out, x.value)
 		}
 	}
@@ -204,14 +212,12 @@ func (o parsed) values(names string) (out []string) {
 
 // starts reports whether the first plain words are these.
 func (o parsed) starts(phrase string) bool {
-	words := strings.Fields(phrase)
-	if len(words) > len(o.rest) {
-		return false
-	}
-	for i, w := range words {
-		if o.rest[i] != w {
+	i := 0
+	for w := range strings.FieldsSeq(phrase) {
+		if i >= len(o.rest) || o.rest[i] != w {
 			return false
 		}
+		i++
 	}
 	return true
 }

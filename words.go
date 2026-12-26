@@ -52,7 +52,7 @@ func (l arglist) texts() []string {
 func isKnown(s string) bool { return !strings.ContainsAny(s, unknown+listed) }
 
 func (c *checker) words(st *state, words []*syntax.Word) arglist {
-	var out arglist
+	out := make(arglist, 0, len(words))
 	for _, w := range words {
 		out = append(out, c.word(st, w)...)
 	}
@@ -66,6 +66,11 @@ func (c *checker) word(st *state, w *syntax.Word) arglist {
 	}
 	if c.looked++; c.looked > maxWords {
 		panic(errComplex)
+	}
+	if len(w.Parts) == 1 { // most words are plain text
+		if lit, ok := w.Parts[0].(*syntax.Lit); ok && !strings.ContainsAny(lit.Value, "\\*?[{~") {
+			return arglist{{s: lit.Value}}
+		}
 	}
 	syntax.SplitBraces(w)
 	values := c.parts(st, w.Parts, false)

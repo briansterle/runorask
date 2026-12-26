@@ -211,12 +211,15 @@ var (
 )
 
 func holdsSecrets(p string) bool {
-	return !harmless.MatchString(p) && (secretName.MatchString(path.Base(p)) || secretPath.MatchString(p))
+	return (secretName.MatchString(path.Base(p)) || secretPath.MatchString(p)) && !harmless.MatchString(p)
 }
 
 // secret asks if a word names a file that holds secrets.
 func (c *checker) secret(program string, a arg) {
 	s := a.s
+	if !a.glob && !strings.ContainsAny(s, `._/\`) {
+		return // every such name has one of these
+	}
 	if c.windows {
 		s = strings.ReplaceAll(s, `\`, "/")
 	}
