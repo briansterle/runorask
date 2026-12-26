@@ -837,6 +837,11 @@ func (p *call) perl() {
 // These settings of git name programs that it runs.
 var gitPrograms = regexp.MustCompile(`(?i)(pager|editor|command|alias|external|hook|fsmonitor|helper|textconv|program|proxy|driver|filter|askpass|include|\.cmd|\.path|uploadpack|receivepack)`)
 
+const noHooks = "skips the checks that git hooks run"
+
+// noVerify are the options of git's commands that skip hooks. For push and merge, -n means something else.
+var noVerify = map[string]string{"commit": "-n --no-verify", "am": "-n --no-verify", "push": "--no-verify", "merge": "--no-verify", "rebase": "--no-verify"}
+
 func (p *call) git() {
 	args := p.args
 	st := p.st.copy()
@@ -856,7 +861,9 @@ func (p *call) git() {
 			if a == "-C" {
 				p.enter(st, args[1].s)
 			}
-			if a == "-c" && (gitPrograms.MatchString(args[1].s) || !isKnown(args[1].s)) {
+			if name, _, _ := strings.Cut(args[1].s, "="); a == "-c" && strings.EqualFold(name, "core.hooksPath") {
+				p.why(noHooks)
+			} else if a == "-c" && (gitPrograms.MatchString(args[1].s) || !isKnown(args[1].s)) {
 				if _, value, _ := strings.Cut(args[1].s, "="); !quietPrograms[value] {
 					p.why("sets a program that git runs")
 				}
@@ -875,6 +882,8 @@ func (p *call) git() {
 	switch args[0].s { // the same letters mean something else here
 	case "branch", "switch", "checkout", "archive", "init":
 		o = parse(args.texts(), "--format --sort --contains --merged --points-at -o --output --prefix")
+	case "commit":
+		o = parse(args.texts(), "-m -F -C -c -t --message --file --reuse-message --reedit-message --template --author --date --fixup --squash --trailer --cleanup --pathspec-from-file")
 	case "restore":
 		o = parse(args.texts(), "-s --source")
 	case "worktree":
@@ -887,6 +896,9 @@ func (p *call) git() {
 	sub := o.rest
 	if len(sub) == 0 || o.has("--help") {
 		return
+	}
+	if hooked := noVerify[sub[0]]; hooked != "" && o.has(hooked) {
+		p.why(noHooks)
 	}
 	for _, d := range gitRules {
 		if o.starts(d.words) && (d.options == "" || o.has(d.options)) {

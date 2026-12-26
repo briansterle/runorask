@@ -54,6 +54,17 @@ func (r Reason) String() string {
 type Result struct {
 	Ask     bool     `json:"ask"`
 	Reasons []Reason `json:"reasons"` // never empty if Ask is true
+
+	// Asked lists the commands behind the reasons, so that an agent can remember an approval and not ask twice.
+	// It is empty unless each of them is certain: every word and the folder are known, no variable is set,
+	// and no input comes from a pipe or a file. What a command does can still change, such as after an edit of a script it runs.
+	Asked []Command `json:"asked,omitempty"`
+}
+
+// Command is one simple command, as the shell would run it.
+type Command struct {
+	Dir  string   `json:"dir"`
+	Args []string `json:"args"`
 }
 
 const (
@@ -67,12 +78,19 @@ const (
 func Check(command string, o Options) (result Result) {
 	c := newChecker(o)
 	defer func() {
-		if r := recover(); r == errComplex {
+		r := recover()
+		if r != nil {
+			c.current = nil
+		}
+		if r == errComplex {
 			c.ask("", "the command is too complex to check")
 		} else if r != nil {
 			c.ask("", fmt.Sprintf("the check failed: %v", r))
 		}
 		result = Result{Ask: len(c.reasons) > 0, Reasons: c.reasons}
+		if !c.uncertain {
+			result.Asked = c.asked
+		}
 	}()
 	if len(command) > maxLength {
 		c.ask("", "the command is too long to check")
@@ -113,6 +131,10 @@ type checker struct {
 	shallow   bool // do not look inside $(...)
 	fetched   bool // a program shows a web page
 	wrote     bool // a program writes a file
+
+	current   *Command // that is being judged, if it is certain
+	asked     []Command
+	uncertain bool // something else asked too
 }
 
 // state is what the shell knows at one point of the script.
@@ -195,6 +217,11 @@ func newChecker(o Options) *checker {
 }
 
 func (c *checker) ask(program, message string) {
+	if c.current == nil {
+		c.uncertain = true
+	} else if !slices.ContainsFunc(c.asked, c.current.equal) {
+		c.asked = append(c.asked, *c.current)
+	}
 	r := Reason{program, message}
 	for _, old := range c.reasons {
 		if old == r {
@@ -202,6 +229,21 @@ func (c *checker) ask(program, message string) {
 		}
 	}
 	c.reasons = append(c.reasons, r)
+}
+
+func (a *Command) equal(b Command) bool { return a.Dir == b.Dir && slices.Equal(a.Args, b.Args) }
+
+// certain returns the command if nothing about it can differ the next time.
+func (c *checker) certain(st *state, cmd *syntax.CallExpr, args arglist, in input) *Command {
+	if in.piped || len(st.vars) > 0 || len(st.funcs) > 0 || len(cmd.Assigns) > 0 || len(st.cwds) != 1 || st.cwds[0] == "" {
+		return nil
+	}
+	for _, a := range args {
+		if a.glob || !isKnown(a.s) {
+			return nil
+		}
+	}
+	return &Command{st.cwds[0], args.texts()}
 }
 
 func (c *checker) script(st *state, text string) {
@@ -444,6 +486,9 @@ func (c *checker) assign(st *state, a *syntax.Assign) {
 		}
 	}
 	for _, v := range values {
+		if name == "HUSKY" && v == "0" {
+			c.ask(name, noHooks)
+		}
 		if loads(name, v) {
 			c.ask(name, "makes other programs run code")
 		}
@@ -525,6 +570,10 @@ func (c *checker) simple(st *state, cmd *syntax.CallExpr, in input) {
 		st.cwds, st.prev, st.vars = inner.cwds, inner.prev, inner.vars
 		return
 	}
+	if c.current == nil { // or it is part of one, such as in bash -c
+		c.current = c.certain(st, cmd, args, in)
+		defer func() { c.current = nil }()
+	}
 	c.program(st, args, in)
 	if name := programName(args[0].s); name == "echo" || name == "printf" {
 		for _, w := range cmd.Args {
@@ -550,6 +599,7 @@ func (c *checker) prints(st *state, w *syntax.Word) {
 func (c *checker) far(st *state, node syntax.Node) bool {
 	found := false
 	before, visited, shallow := c.reasons, c.visited, c.shallow
+	asked, uncertain := c.asked, c.uncertain
 	c.visited, c.shallow = map[*syntax.Stmt]bool{}, true
 	syntax.Walk(node, func(n syntax.Node) bool {
 		if w, ok := n.(*syntax.Word); ok && !found {
@@ -562,5 +612,6 @@ func (c *checker) far(st *state, node syntax.Node) bool {
 		return !found
 	})
 	c.reasons, c.visited, c.shallow = before, visited, shallow
+	c.asked, c.uncertain = asked, uncertain
 	return found
 }

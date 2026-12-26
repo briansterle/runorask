@@ -87,10 +87,12 @@ type answer struct {
 	ID       int64             `json:"id,omitempty"`
 	Decision string            `json:"decision"`
 	Reasons  []runorask.Reason `json:"reasons"`
+
+	Asked []runorask.Command `json:"asked,omitempty"`
 }
 
 func answerTo(r runorask.Result) answer {
-	a := answer{Decision: "run", Reasons: append([]runorask.Reason{}, r.Reasons...)} // never null
+	a := answer{Decision: "run", Reasons: append([]runorask.Reason{}, r.Reasons...), Asked: r.Asked} // never null
 	if r.Ask {
 		a.Decision = "ask"
 	}

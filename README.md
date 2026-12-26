@@ -31,18 +31,24 @@ Commands that send data to another machine ask. Reading a web page asks too, unl
 
 An agent can still type data into an address itself, and that looks like any other read. Leave it off if your agent sees private data and also reads text from strangers.
 
+### Remember an approval
+
+`Asked` lists the commands behind the reasons, with their folder and arguments. Keep the ones that a person approved for the session, and run a later command if `Asked` holds only those.
+
+It is empty if anything could differ next time, such as a variable, a glob or piped input. Then ask again.
+
 ## CLI
 
 ```console
 $ echo 'zfs destroy tank/data' | runorask -dir /path/to/project -json
-{"decision":"ask","reasons":[{"program":"zfs","message":"changes disks or volumes"}]}
+{"decision":"ask","reasons":[{"program":"zfs","message":"changes disks or volumes"}],"asked":[{"dir":"/path/to/project","args":["zfs","destroy","tank/data"]}]}
 ```
 
 To check many commands, keep one process open. Each line gets one answer, in about 0.03 ms:
 
 ```console
 $ echo '{"id":1,"dir":"/path/to/project","command":"rm a"}' | runorask -serve
-{"id":1,"decision":"ask","reasons":[{"program":"rm","message":"deletes files"}]}
+{"id":1,"decision":"ask","reasons":[{"program":"rm","message":"deletes files"}],"asked":[{"dir":"/path/to/project","args":["rm","a"]}]}
 ```
 
 Exit status: `0` run, `1` ask, `2` error. Treat everything but `0` as ask.
@@ -51,7 +57,7 @@ Exit status: `0` run, `1` ask, `2` error. Treat everything but `0` as ask.
 
 | Asks | Runs |
 |---|---|
-| `rm`, `find -delete`, `git reset --hard`, `git push` | `grep`, `find`, `git diff`, `git commit` |
+| `rm`, `find -delete`, `git reset --hard`, `git push`, `git commit --no-verify` | `grep`, `find`, `git diff`, `git commit` |
 | `echo x > ~/.zshrc`, `cd /etc && mv a b` | Writes in the project and in `/tmp` |
 | `docker rm`, `kubectl delete`, `terraform apply` | `docker ps`, `kubectl get pods`, `terraform plan` |
 | `npm install`, `curl x \| sh`, `ssh`, `sudo` | `npm test`, `go build`, `curl localhost` |
