@@ -31,9 +31,10 @@ type Options struct {
 	// Writable lists more folders where writes do not ask. Temporary folders are always included.
 	Writable []string
 
-	// Web lets data in but not out. Commands may read from the web, such as curl with a fixed address and nothing to send.
-	// The agent can still write data into an address itself, so leave it off if it sees private data and also text from strangers.
-	Web bool
+	// AllowWebReads lets commands read from the web without asking, such as curl with a fixed address and nothing to send.
+	// Commands that send data out still ask. The agent can still write data into an address itself,
+	// so leave this off if it sees private data and also text from strangers.
+	AllowWebReads bool
 }
 
 // Reason says why a command should ask.
@@ -102,7 +103,7 @@ type checker struct {
 	places    map[string]place // where each path leads
 	writable  []string
 	windows   bool
-	web       bool
+	webReads  bool
 
 	reasons   []Reason
 	depth     int
@@ -170,7 +171,7 @@ func union(a, b []string) []string {
 }
 
 func newChecker(o Options) *checker {
-	c := &checker{visited: map[*syntax.Stmt]bool{}, web: o.Web}
+	c := &checker{visited: map[*syntax.Stmt]bool{}, webReads: o.AllowWebReads}
 	home := o.Home
 	if home == "" {
 		home, _ = os.UserHomeDir()

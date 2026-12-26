@@ -27,9 +27,9 @@ func TestServe(t *testing.T) {
 		}
 	}
 	out.Reset()
-	in.WriteString(`{"id":1,"command":"curl https://example.com"}{"id":2,"web":true,"command":"curl https://example.com"}`)
+	in.WriteString(`{"id":1,"command":"curl https://example.com"}{"id":2,"allowWebReads":true,"command":"curl https://example.com"}`)
 	if err := serve(&in, &out); err != nil || !strings.Contains(out.String(), `"id":1,"decision":"ask"`) || !strings.Contains(out.String(), `"id":2,"decision":"run"`) {
-		t.Errorf("web: %v %s", err, out.String())
+		t.Errorf("allowWebReads: %v %s", err, out.String())
 	}
 	if err := serve(strings.NewReader(`{"id":1,"command":"ls"} nonsense`), &out); err == nil {
 		t.Error("a line that is no JSON gives no error")

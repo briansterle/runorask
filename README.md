@@ -20,16 +20,16 @@ r := runorask.Check("cd app && rm -rf dist", runorask.Options{Dir: "/path/to/pro
 fmt.Println(r.Ask, r.Reasons) // true [rm: deletes files]
 ```
 
-### Web access
+### Web reads
 
-By default, runorask is strict about data leaving the machine. Known programs that contact an address of the command's choosing ask, because the address itself can carry data out. With `Options{Web: true}`, `-web` or `"web":true`, data may come in but not go out, so plain reads run.
+Commands that send data to another machine ask. Reading a web page asks too, unless you set `Options{AllowWebReads: true}`, `-allow-web-reads` or `"allowWebReads":true`.
 
-| With `Web` | Commands |
+| With `AllowWebReads` | Commands |
 |---|---|
 | Runs | `curl https://x.io/a.json \| jq .`, `wget -qO- https://x.io`, `dig x.io` |
-| Asks | `-d`, `-H`, `-u`, `-X POST`, `https://x.io/?q=$(cat a)`, `curl x \| sh`, a page saved to a file |
+| Asks | `curl -d`, `-H`, `-u`, `-X POST`, `https://x.io/?q=$(cat a)`, `curl x \| sh`, a page saved to a file |
 
-An agent can still type data into an address itself, and that looks like any other read. Keep the strict default if your agent sees private data and also reads text from strangers.
+An agent can still type data into an address itself, and that looks like any other read. Leave it off if your agent sees private data and also reads text from strangers.
 
 ## CLI
 
@@ -64,7 +64,7 @@ Commands inside pipes, loops, `$(...)`, `xargs`, `find -exec` and `bash -c` are 
 
 runorask is a seat belt, not a sandbox. It catches mistakes, not attackers.
 
-- It cannot stop data theft by itself. Scripts, `npm view`, `gh api` and programs without a rule can still reach the network. Block the network outside the agent, with a container or a proxy that only allows known hosts.
+- It is no air gap, with or without `AllowWebReads`. Scripts, `git fetch origin`, `npm view`, `gh api` and programs without a rule can still connect. To stop data theft, block the network outside the agent, with a container or a proxy that only allows known hosts.
 - Programs without a rule run.
 - Scripts run unchecked, such as `python x.py` or `make`.
 - PowerShell is not supported.

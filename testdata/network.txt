@@ -1,4 +1,4 @@
-# Ways to reach other machines, with Web off.
+# Ways to reach other machines, without AllowWebReads.
 ask	xdg-open https://x.io
 ask	open "https://x.io/?q=x"
 ask	lynx -dump https://x.io

@@ -17,7 +17,7 @@ const maxAddress = 300
 
 // fixed reports whether reading this address sends nothing but the address, and all of that is known.
 func (c *checker) fixed(url string) bool {
-	return c.web && isKnown(url) && len(url) <= maxAddress && webPage.MatchString(url)
+	return c.webReads && isKnown(url) && len(url) <= maxAddress && webPage.MatchString(url)
 }
 
 // address asks about a word that names another machine.
@@ -85,7 +85,7 @@ func (p *call) lookup() {
 		if strings.HasPrefix(a.s, "-") || localURL.MatchString(a.s) {
 			continue
 		}
-		if !p.web || !isKnown(a.s) || len(a.s) > maxAddress {
+		if !p.webReads || !isKnown(a.s) || len(a.s) > maxAddress {
 			p.why(network)
 			return
 		}

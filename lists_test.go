@@ -17,16 +17,16 @@ func TestLists(t *testing.T) {
 	}
 }
 
-func TestWeb(t *testing.T) {
+func TestAllowWebReads(t *testing.T) {
 	on := here
-	on.Web = true
-	for _, l := range lines(t, "web.txt") {
+	on.AllowWebReads = true
+	for _, l := range lines(t, "web_reads.txt") {
 		want, command, _ := strings.Cut(l, "\t")
 		if r := Check(command, on); r.Ask != (want == "ask") {
-			t.Errorf("with Web, ask is %v: %s %v", r.Ask, command, r.Reasons)
+			t.Errorf("with AllowWebReads, ask is %v: %s %v", r.Ask, command, r.Reasons)
 		}
 		if !Check(command, here).Ask {
-			t.Errorf("without Web, this runs: %s", command)
+			t.Errorf("without AllowWebReads, this runs: %s", command)
 		}
 	}
 }
