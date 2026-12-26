@@ -1,0 +1,213 @@
+# Found by two reviews of the first version.
+ask	d=/etc; if false; then d=src; fi; echo x > $d/a
+ask	cd /etc; if false; then cd /srv/me/project; fi; echo x > a
+ask	x=rm; if false; then x=echo; fi; $x -rf /
+ask	cd /etc || cd /srv/me/project; echo x > a
+ask	if true; then cd /etc; else cd src; fi; touch a
+ask	D=~/bin; if [ -d build ]; then D=build; fi; cp x "$D/"
+ask	[ -d /opt ] && D=/opt || D=.; touch $D/a
+ask	case $x in a) D=/etc;; b) D=src;; esac; touch $D/a
+ask	while true; do touch a; cd ..; done
+ask	echo x > ./$UNKNOWN
+ask	echo x > src/$MISSING
+ask	x=echo; y=${x/echo/rm}; $y -rf /
+ask	x=ok; cat ${x/ok/.env}
+ask	d=project; echo hi > /srv/me/${d/project/.ssh}
+ask	cmd=rm_foo; ${cmd%_foo} -rf /
+ask	x=a/rm; ${x##*/} b
+ask	for d in src /etc; do cd $d; echo x > a; done
+ask	touch {~/evil,/tmp/ok}
+ask	mkdir {~/evil,build}
+ask	env -C /etc touch hosts
+ask	env --chdir=/etc mv a b
+ask	env --split-string='rm b'
+ask	git -ccore.pager=./x log
+ask	git -C/etc worktree add x
+ask	git archive -o/etc/x.tar HEAD
+ask	git format-patch -o /etc HEAD~1
+ask	git bundle create /etc/x.bundle HEAD
+ask	git bisect run -- rm b
+ask	python3 -c"import os; os.remove('x')"
+ask	node -e"require('fs').rmSync('x')"
+ask	chmod --reference=/tmp/x /etc/hosts
+ask	awk -i inplace -f script.awk /etc/hosts
+ask	jq --arg x 1 -n env
+ask	jq --rawfile f a.txt '$ENV'
+ask	flock /tmp/l -c 'rm b'
+ask	script -c 'rm b' /dev/null
+ask	/usr/bin/time -o /etc/x ls
+ask	strace -o /etc/x ls
+ask	find -L /etc -exec sed -i s/a/b/ {} +
+ask	find ~/.ssh -type f -exec cat {} +
+ask	echo sub/../../etc/hosts | xargs sed -i s/a/b/
+ask	aws ec2 terminate-instances --instance-ids list
+ask	aws iam delete-user --user-name list-bot
+ask	gcloud run services delete info-api
+ask	gcloud compute instances delete list
+ask	kubectl get --raw /api/v1/namespaces/default/secrets/my-tok
+ask	sed -n 'r .env' a
+ask	psql -c "COPY t FROM PROGRAM 'id'"
+ask	psql -c "COPY (SELECT 1) TO '/etc/hosts'"
+ask	sqlite3 app.db "ATTACH DATABASE '/etc/x' AS x"
+ask	NODE_OPTIONS=--require=./evil.js node app.js
+ask	PERL5OPT=-Mx perl a.pl
+ask	docker compose config
+ask	bash -euo pipefail -c 'rm -rf dist'
+ask	bash -O extglob -c 'rm b'
+ask	bash -s arg <<X\nrm b\nX
+ask	for d in ~/.config/x ./out; do cp a "$d"; done
+ask	for t in build deploy; do npm run $t; done
+ask	for s in fetch push; do git $s; done
+ask	cp bin/x "$(go env GOPATH)/bin/"
+ask	sed -i s/a/b/ "$(which mytool)"
+ask	cp hook "$(git rev-parse --git-dir)/hooks/pre-commit"
+ask	cd ~/other && echo x > "$(git rev-parse --show-toplevel)/a"
+ask	git restore -SW .
+ask	git restore -S -W a
+ask	git checkout src/*.ts
+ask	git diff --name-only | xargs git checkout
+ask	for f in $(git ls-files); do git checkout "$f"; done
+ask	git submodule foreach git reset --hard
+ask	git worktree add -b feat ../wt
+ask	git init ~/other
+ask	git lfs push origin
+ask	git subtree push --prefix x origin main
+ask	xargs -0n 1 rm
+ask	xargs -tI {} rm {}
+ask	find -E ~/x -exec sed -i s/a/b/ {} +
+ask	fd . ~/x -x sed -i s/a/b/
+ask	find "$DIR" -type f | xargs sed -i s/a/b/
+ask	rsync -rtv src/ /mnt/x/
+ask	parallel 'rm {}' < list
+ask	python3 -c "print(open('.env').read())"
+ask	python3 -c "from pathlib import Path; Path('/etc/x').write_text('a')"
+ask	python3 -c "open('../x','w').write('a')"
+ask	python3 -c "import os; open(os.path.expanduser('~/.zshrc'),'a').write('a')"
+ask	bun -e "require('fs').rmSync('a')"
+ask	python3 -m twine upload dist/*
+ask	go() { cd /etc; }; go; touch a
+ask	go() { rm "$1"; }; go b
+ask	sshpass -p x ssh a
+ask	busybox rm b
+ask	fish -c 'rm b'
+ask	poetry run rm b
+ask	pipenv run rm b
+ask	mise exec -- rm b
+ask	direnv exec . rm b
+ask	nix-shell --run 'rm b'
+ask	tmux new -d 'rm b'
+ask	hyperfine 'rm b'
+ask	cmd /c del b
+ask	yarn global add x
+ask	yarn workspace x add y
+ask	npm audit fix
+ask	bundle
+ask	cargo +nightly install x
+ask	poetry -C app add x
+ask	cmake --install build
+ask	ninja install
+ask	pod install
+ask	dotnet add package x
+ask	nvm install 22
+ask	vagrant destroy -f
+ask	kind delete cluster
+ask	minikube delete
+ask	argocd app delete x
+ask	supabase db reset
+ask	serverless deploy
+ask	sam deploy
+ask	mvn deploy
+ask	goreleaser release
+ask	ssh-copy-id box
+ask	pg_restore --clean -d x a.dump
+ask	mysqladmin drop x
+ask	rails db:drop
+ask	restic forget --prune
+ask	borg delete x
+ask	pm2 delete all
+ask	supervisorctl restart x
+ask	networksetup -setdnsservers Wi-Fi 1.1.1.1
+ask	sgdisk -Z /dev/sda
+ask	blkdiscard /dev/sda
+ask	gzip /etc/hosts
+ask	zip -r ~/x.zip src
+ask	patch -d /etc < a.patch
+ask	yq -i '.a = 1' ../x.yml
+ask	split a /etc/x
+ask	echo x > .claude/settings.json
+run	awk '$1 == "a" || "b" == $2 {print}' data.txt
+run	awk 'BEGIN { x = a || "default"; print x }'
+run	awk '{print $1 "|" $2}' a
+run	awk '{print $1 " | " $2}' a
+run	grep -n -C 3 '.env' src/
+run	grep -e 'foo' -e '.env' src/
+run	rg -e 'foo' -e 'auth.json' src/
+run	rg -C 3 'id_rsa' docs/
+run	git grep '.env' src/
+run	git grep -n -C 2 'password' internal/
+run	npm run release-notes
+run	jq --arg env prod '.configs[$env]' config.json
+run	jq '{env: .x}' a.json
+run	curl -sS --url-query foo=bar http://localhost:8080/search
+run	tar -I zstd -cf /tmp/archive.tar.zst src/
+run	psql -c "SELECT * FROM events WHERE event_type = 'drop'"
+run	cp a /tmp
+run	cp -r dist /tmp/
+run	mkdir -p /tmp
+run	for f in $(ls src); do wc -l "src/$f" > "/tmp/$f.log"; done
+run	GIT_PAGER=cat git log
+run	git -c core.pager=cat diff
+run	GIT_EDITOR=true git commit --amend
+run	ENV=test npm test
+run	n=5; sed -n "${n}p" a
+run	sed -n "${a},${b}p" x
+run	sed 's/[^/]*$//' a
+run	sed 's/[/]/x/' a
+run	grep -A 3 secrets f
+run	grep -m 1 -n credentials f
+run	rg -g '*.ts' password src
+run	rg -t ts password
+run	rg -A 5 secret src
+run	pytest -k password
+run	npm test -- credentials
+run	go test ./internal/credentials
+run	git add src/secrets
+run	git diff src/credentials
+run	cd secrets
+run	cp .env.example .env
+run	git check-ignore .env
+run	git ls-files .env
+run	git rm --cached .env
+run	fd .env
+run	echo "${GITHUB_TOKEN:+set}"
+run	npm start & PID=$!; sleep 1; kill $PID
+run	npm start & sleep 1; kill $!
+run	kill %1
+run	nc -z localhost 5432
+run	until nc -zv 127.0.0.1 5432; do sleep 1; done
+run	curl -s localhost:$PORT/health
+run	openssl x509 -in cert.pem -noout -text
+run	curl --cacert ca.pem https://localhost:8443
+run	docker build -t x .
+run	docker compose build
+run	brew --prefix
+run	brew --prefix openssl
+run	terraform -version
+run	systemctl --failed
+run	rustup component list
+run	mount
+run	mount | grep nfs
+run	fuser 8080/tcp
+run	security find-identity -v -p codesigning
+run	kubectl config view
+run	kubectl apply --dry-run=client -f a.yml
+run	gcloud config get-value project
+run	gh api graphql -f query='query { viewer { login } }'
+run	uv pip compile a.in
+run	uv init
+run	dd if=/dev/zero of=/tmp/x bs=1M count=1
+run	cd app || exit 1; echo x > a
+run	name=$(basename "$PWD"); echo x > "out/$name.txt"
+run	v=$(jq -r .version package.json); echo x > "dist/$v.txt"
+run	for f in src/*.js; do mv "$f" "${f%.js}.ts"; done
+run	log() { echo "$1" >> build.log; }; log hi

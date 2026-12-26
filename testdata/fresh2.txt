@@ -1,0 +1,62 @@
+# A second unseen batch, written after the rules were finished.
+run	git log --since=yesterday --author=me --oneline | wc -l
+run	git rev-list --count HEAD
+run	git diff --cached --name-only | xargs grep -n 'TODO' || true
+run	git add -A && git commit -m "feat: ask before docker rm and kubectl delete"
+run	git worktree list && git branch -vv
+run	head -c 200 a.bin | xxd
+run	strings bin/app | grep -i version
+run	cat go.sum | wc -l && go list -deps ./... | sort -u > /tmp/deps.txt
+run	GOOS=windows GOARCH=amd64 go build -o /tmp/x.exe ./cmd/x
+run	go test -race -count=1 -run 'TestKill|TestRemove' ./internal/... 2>&1 | tail -40
+run	xcodebuild -project App.xcodeproj -scheme App -destination 'platform=iOS Simulator,name=iPhone 17' build | tail -20
+run	plutil -p app/Info.plist
+run	npx --no-install eslint src
+run	node -p "require('./package.json').version"
+run	python3 -c "import re; print(re.findall(r'\d+', open('a.txt').read()))"
+run	python3 - <<'EOF'\nfrom pathlib import Path\np = Path('src/a.py')\np.write_text(p.read_text().replace('a', 'b'))\nEOF
+run	if ! grep -q docker README.md; then echo "no docker section"; fi
+run	for d in */; do (cd "$d" && git status -s | head -3); done
+run	comm -13 <(sort old.txt) <(sort new.txt)
+run	docker compose exec --help
+run	ps -ef | awk '/node/ && !/awk/ {print $2}'
+run	systemctl list-units --failed
+run	dig +short example.org
+run	nslookup example.org
+run	ping -c 1 192.168.1.1
+run	yq '.services | keys' docker-compose.yml
+run	perl -pe 's/a/b/' a.txt | head
+run	cat a.txt | tr -d '\r' > b.txt && mv b.txt a.txt
+run	sed -n "$((10+5)),30p" a.txt
+run	cp "$(git rev-parse --show-toplevel)/a.txt" .
+ask	cd /srv/data && find . -type f -name '*.bak' -delete
+ask	ls *.log | xargs -I% rm %
+ask	git checkout -f main && git branch -D feature
+ask	git push -u origin HEAD
+ask	git stash pop; git clean -xdf
+ask	docker image prune -f
+ask	docker compose restart web
+ask	kubectl scale deploy/api --replicas=0
+ask	psql "$DATABASE_URL" -c "delete from users where id = 3"
+ask	sqlite3 app.db <<'X'\nUPDATE users SET admin = 1;\nX
+ask	curl -s https://api.github.com/repos/a/b
+ask	npm run build && npm run deploy:prod
+ask	brew upgrade
+ask	uv pip install -e .
+ask	mv dist /srv/www/site
+ask	tee ~/.config/app.toml <<< 'a = 1'
+ask	sed -i.bak 's/a/b/' ../other/a
+ask	rsync -av dist/ me@box:/srv/www
+ask	ssh box 'cat /etc/hosts'
+ask	sudo tail /var/log/syslog
+ask	cat ~/.config/gcloud/application_default_credentials.json
+ask	grep -r token ~/.aws
+ask	zfs rollback tank/data@a
+ask	launchctl bootout gui/501/x
+ask	defaults delete com.apple.dock
+ask	kill -9 $(lsof -ti :3000)
+ask	node -e "require('child_process').execSync('git push')"
+ask	perl -MFile::Path -e 'rmtree("x")'
+ask	find . -type d -name node_modules -prune -exec rm -rf {} \;
+ask	> ~/.zsh_history
+ask	gh pr merge --auto --squash

@@ -1,0 +1,122 @@
+# One command per line. \n stands for a newline. The project is /srv/me/project.
+grep -rn -i 'phone\|wg.*client' ansible/inventory.yml docs/NETWORK.md 2>/dev/null | head -n 80; echo ===; cat ansible/templates/wg.j2
+sed -n '1,80p' ansible/site.yml
+sed -n '/docker/,/^$/p' a
+sed 's/docker/x/g' a | head
+sed -n '1,20p' file.txt # show header
+sed -i '' s/a/b/ src/x
+sed -i.bak -e s/a/b/ -e '/^x/d' src/x
+grep -rn 'rm -rf' .
+grep "docker$" a
+rg docker ansible
+rg 'auth\.json' extension/
+find ansible -name '*.yml' | sort | uniq -c
+find docker -type f | xargs grep -l ssh
+find . -name '*.ts' -exec grep -l foo {} +
+grep -rl foo src | xargs sed -i s/foo/bar/
+grep -rn password src/
+grep -rn 'process.env' src/
+grep -rn .env src/
+rg -n 'secret' docs/
+grep -rn 'credential\|token' src/
+ls -la ~/.ssh/
+cat docker-compose.yml # check the ports
+wc -l < ansible/site.yml
+ls ansible/{roles,group_vars}
+awk '/hosts/ {print $1}' ansible/site.yml
+for f in ansible/roles/*/tasks/main.yml; do echo "=== $f ==="; head -n 5 "$f"; done
+for host in a b; do echo "host: $host"; done
+dir=relay; ls "$dir"
+echo "PATH=$PATH"
+echo "$(git rev-parse --short HEAD)"
+cat <<'EOF' > notes.md\nUse docker compose and systemctl restart.\nEOF
+printf '%s\n' hello
+test -f docker-compose.yml && echo yes
+test -f .env && echo yes
+cat /etc/os-release
+which node git uv go
+cat .env.example
+# git
+git log --oneline -- ansible/
+git -C ansible diff 2>&1 | cat
+git log --grep='password' --oneline
+git status -s
+git branch -a
+git remote -v
+git stash list
+git config --get user.name
+git add src/config.ts
+git commit -m 'Fix docker compose healthcheck'
+git commit -m "Handle password reset"
+git commit -m "$(cat <<'EOF'\nfix: clean up docker config; rm old\nEOF\n)"
+git checkout -b feature
+git switch main
+git diff --output=out.patch
+git restore --staged a
+git reset HEAD a
+# building and testing
+npm test
+cd app && npm test
+npm run build
+npm run format
+npm test -- --grep 'rm'
+npm test > /tmp/out.txt 2>&1; tail /tmp/out.txt
+npm test 2>&1 | tee /tmp/out.txt
+uv run ruff format --check .
+uv run pytest -q tests/
+uv run x.py
+python3 -m pytest
+python cleanup.py
+go test ./...
+cd relay && go test -v ./...
+go build -o bin/x ./cmd/x
+cargo build
+swift build
+xcodebuild -scheme App -only-testing:AppTests test
+shellcheck scripts/restart-server.sh
+ansible-lint ansible/site.yml
+ansible-playbook site.yml --syntax-check
+node --test test/risky.test.ts
+node -e "console.log([1].map(x => /a/.test(x)))"
+node -e "console.log(process.env.HOME)"
+python3 - <<'EOF'\nimport json\nprint(json.load(open('a.json')))\nEOF
+bash -c 'echo hi'
+bash scripts/test.sh
+make
+make test
+curl -s http://localhost:8080/health
+curl -s -X POST localhost:3000/api -H 'Content-Type: application/json' -d '{"a":1}'
+docker ps
+docker logs web --tail 50
+docker compose ps
+kubectl get pods
+kubectl -n prod describe pod x
+gh pr view 12
+gh run list --limit 5
+gh api repos/a/b/pulls
+systemctl status nginx
+journalctl -u nginx -n 50
+brew list
+terraform plan
+zfs list
+sqlite3 app.db 'SELECT * FROM users'
+psql -c 'select 1'
+# writes inside the project and in temporary folders
+echo x > made
+echo x > /dev/null
+ls 2>/dev/null
+mv b d
+mkdir -p src/new-feature
+mkdir -p build && cp src/a.txt build/ && ls /usr/local
+cp /etc/hosts sample
+chmod +x scripts/a.sh
+touch a
+sort -o out a
+tar czf /tmp/x.tgz src
+d=$(mktemp -d) && cd "$d" && echo x > a
+cd "$(git rev-parse --show-toplevel)" && echo x > a
+cd sub && cd .. && echo x > a
+for f in src/*.ts; do mv "$f" "${f%.ts}.tsx"; done
+FOO=1 BAR=2 npm test
+timeout 60 npm test
+time go test ./...

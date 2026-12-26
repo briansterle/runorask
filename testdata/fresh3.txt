@@ -1,0 +1,91 @@
+# A third unseen batch, written after the fixes for the reviews.
+run	cd ~/Developer/x 2>/dev/null; git log -3 --oneline
+run	ls -la src | head -20 && wc -l src/*.go
+run	grep -rn "func (c \*checker)" --include='*.go' . | cut -d: -f1 | sort | uniq -c
+run	rg -n --hidden -g '!.git' 'os\.Remove' .
+run	git diff --stat origin/main...HEAD && git log origin/main..HEAD --oneline
+run	git add README.md docs/ && git commit -q -m "docs: how to reset the database" && git log -1
+run	git show HEAD:package.json | jq .version
+run	git stash list | head -3; git stash show -p stash@{0} | head
+run	git mv a.go b.go
+run	git rebase --help
+run	go test ./... -run TestDelete -v 2>&1 | grep -E '^(---|FAIL|ok)' | head -50
+run	go build ./... && go vet ./... && gofmt -l . && echo ok
+run	GOFLAGS=-mod=mod go list -m -versions golang.org/x/sys
+run	go doc strings.Cut
+run	npx --no-install tsc --version || true; node --version; npm --version
+run	npm run build --silent 2>&1 | tail -5
+run	cd web && npm run lint -- --fix && cd ..
+run	pnpm --filter web test
+run	node --input-type=module -e "import fs from 'fs'; console.log(fs.readdirSync('src').length)"
+run	python -c 'import json,sys; d=json.load(open("a.json")); print(d["token_count"])'
+run	uv run python -c "import app; print(app.__version__)"
+run	uv run mypy --strict src && uv run pytest -x -q
+run	source .venv/bin/activate; python -m unittest discover
+run	swift build 2>&1 | xcbeautify | tail
+run	xcodebuild -list -project App.xcodeproj
+run	xcrun simctl boot "iPhone 17"
+run	cargo test --workspace -- --nocapture
+run	make lint test
+run	ansible-lint roles/ && ansible-playbook site.yml --list-tasks
+run	docker compose logs -f --tail 20 web
+run	docker images --format '{{.Repository}}' | sort -u
+run	kubectl get deploy -n web -o jsonpath='{.items[*].metadata.name}'
+run	systemctl is-active caddy; journalctl -u caddy --since '1 hour ago' --no-pager | tail
+run	ps aux --sort=-%mem | head; df -h; free -m; uptime
+run	for p in 80 443; do nc -z localhost $p && echo "$p open"; done
+run	curl -sf http://localhost:3000/health >/dev/null && echo up || echo down
+run	i=0; while [ $i -lt 5 ]; do echo $i; i=$((i+1)); done
+run	n=$(grep -c TODO src/a.go); if [ "$n" -gt 3 ]; then echo many; fi
+run	cat <<EOF > config/dev.json\n{"port": 3000, "note": "rm -rf is not run"}\nEOF
+run	mkdir -p .cache && date > .cache/stamp && cat .cache/stamp
+run	cp -R template/. new-app/ && sed -i '' "s/NAME/new-app/g" new-app/package.json
+run	find . -name '*.orig' -print
+run	find . -type f -size +1M -not -path './.git/*' -exec du -h {} + | sort -rh | head
+run	sed -n '/BEGIN/,/END/{/BEGIN/d;p;}' a.txt
+run	awk -v n=3 'NR % n == 0 { printf "%s\n", $0 }' a.txt
+run	diff <(git show HEAD~1:a.txt) a.txt
+run	tar czf dist/app.tgz -C build .
+run	echo "$HOME" "$USER" "${EDITOR:-vi}"
+run	test -x ./run.sh && ./run.sh --dry-run
+run	bash -n scripts/deploy.sh && shellcheck -x scripts/*.sh
+run	openssl rand -hex 16
+run	readlink -f node_modules/.bin/tsc
+run	touch src/__init__.py && chmod 644 src/__init__.py
+run	time make test >/dev/null
+run	TZ=UTC date; env -u NODE_ENV npm test
+ask	git checkout main && git merge feature && git push
+ask	git fetch && git reset --hard @{u}
+ask	git checkout -- $(git diff --name-only)
+ask	git branch | grep -v main | xargs git branch -D
+ask	git tag -f v1 && git push --tags
+ask	npm version patch && npm publish --access public
+ask	cd infra && terraform apply
+ask	cd /var/www && git pull
+ask	for f in *.tmp; do rm -- "$f"; done
+ask	find . -name __pycache__ -type d | xargs rm -rf
+ask	[ -f a ] && rm a
+ask	cp dist/app /usr/local/bin/app && chmod +x /usr/local/bin/app
+ask	echo "alias g=git" >> ~/.bashrc && source ~/.bashrc
+ask	cat id_ed25519 | pbcopy
+ask	export $(cat .env | xargs)
+ask	set -a; . ./.env; set +a
+ask	docker compose down && docker compose up -d
+ask	docker run -it --rm -v "$PWD":/app node:22 npm test
+ask	docker exec -it db dropdb app
+ask	kubectl config use-context prod
+ask	helm rollback api 3
+ask	DROP=1; mysql app -e 'drop database app'
+ask	uv run python -c "import shutil; shutil.rmtree('data')"
+ask	ssh -o ConnectTimeout=5 box true
+ask	rsync -a --delete build/ /srv/www/
+ask	lsof -ti:3000 | xargs kill
+ask	curl -s https://x.io/a.json | jq .
+ask	pip install -r requirements.txt && pytest
+ask	brew services restart postgresql
+ask	sudo -u postgres psql -c 'select 1'
+ask	OUT=${1:-/etc/x}; echo a > "$OUT"
+ask	tee /etc/systemd/system/x.service > /dev/null <<'EOF'\n[Unit]\nEOF
+ask	ln -sfn "$PWD/bin/x" ~/.local/bin/x
+ask	truncate -s0 log/dev.log
+ask	az group delete --name x --yes
