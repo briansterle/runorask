@@ -29,6 +29,10 @@ func (p *call) address(word string) {
 
 // addresses is for programs that could open any address, such as a browser or a downloader.
 func (p *call) addresses() {
+	if n := len(p.args); p.name == "ffmpeg" && n > 0 && address.MatchString(p.args[n-1].s) && !localURL.MatchString(p.args[n-1].s) { // its last word is the output
+		p.why(network)
+		return
+	}
 	for _, a := range p.args {
 		p.address(a.s)
 		if _, value, ok := strings.Cut(a.s, "="); ok && strings.HasPrefix(a.s, "-") {
@@ -44,11 +48,8 @@ var (
 	servers = map[string]string{"psql": "-h --host", "pg_dump": "-h --host", "mysql": "-h --host", "mysqldump": "-h --host", "mariadb": "-h --host", "redis-cli": "-h -u", "mongosh": "--host", "clickhouse-client": "-h --host"}
 )
 
-// sends asks, in strict mode, about programs that would send unknown text away, reach a database elsewhere or serve files.
+// sends asks about programs that would send unknown text away, reach a database elsewhere or serve files.
 func (p *call) sends() {
-	if p.web {
-		return
-	}
 	if online[p.name] && !(len(p.args) > 0 && in("run test t build vet exec fmt check clippy bench generate", p.args[0].s)) {
 		for _, a := range p.args {
 			if !isKnown(a.s) {
@@ -94,6 +95,10 @@ func (p *call) lookup() {
 func (p *call) openssl() {
 	if len(p.args) > 0 && p.args[0].s == "s_client" {
 		p.args = p.args[1:]
+		if p.in.piped { // it sends its input
+			p.why(network)
+			return
+		}
 		p.lookup()
 		return
 	}

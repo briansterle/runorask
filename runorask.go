@@ -31,8 +31,8 @@ type Options struct {
 	// Writable lists more folders where writes do not ask. Temporary folders are always included.
 	Writable []string
 
-	// Web lets commands read from the web without asking, such as curl with a fixed address and nothing to send.
-	// An address can carry data out, so leave it off if the agent sees private data and also text from strangers.
+	// Web lets data in but not out. Commands may read from the web, such as curl with a fixed address and nothing to send.
+	// The agent can still write data into an address itself, so leave it off if it sees private data and also text from strangers.
 	Web bool
 }
 

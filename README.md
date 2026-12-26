@@ -22,14 +22,14 @@ fmt.Println(r.Ask, r.Reasons) // true [rm: deletes files]
 
 ### Web access
 
-By default, runorask is strict about data leaving the machine. Known programs that contact an address of the command's choosing ask, because the address itself can carry data out. With `Options{Web: true}`, `-web` or `"web":true`, it is more permissive, and plain reads run.
+By default, runorask is strict about data leaving the machine. Known programs that contact an address of the command's choosing ask, because the address itself can carry data out. With `Options{Web: true}`, `-web` or `"web":true`, data may come in but not go out, so plain reads run.
 
 | With `Web` | Commands |
 |---|---|
 | Runs | `curl https://x.io/a.json \| jq .`, `wget -qO- https://x.io`, `dig x.io` |
 | Asks | `-d`, `-H`, `-u`, `-X POST`, `https://x.io/?q=$(cat a)`, `curl x \| sh`, a page saved to a file |
 
-Keep the strict default if your agent sees private data and also reads text from strangers.
+An agent can still type data into an address itself, and that looks like any other read. Keep the strict default if your agent sees private data and also reads text from strangers.
 
 ## CLI
 
