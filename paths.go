@@ -3,7 +3,6 @@ package runorask
 import (
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -33,28 +32,67 @@ func within(folder, file string) bool {
 	return folder != "" && (file == folder || strings.HasPrefix(file, strings.TrimSuffix(folder, "/")+"/"))
 }
 
-// real follows symbolic links in the part of a path that exists.
+// place is where a path leads after all links.
+type place struct {
+	path   string
+	exists bool
+}
+
+const maxLinks = 40
+
+// real follows symbolic links in the part of a path that exists. One check looks at each folder once.
 func (c *checker) real(p string) string {
 	if p == "" || runtime.GOOS == "windows" {
 		return p
 	}
-	rest := ""
-	for at := p; ; at = path.Dir(at) {
-		if r, err := filepath.EvalSymlinks(at); err == nil {
-			return path.Join(r, rest)
-		} else if _, e := os.Lstat(at); e == nil {
-			if to, e := os.Readlink(at); e == nil { // a link to something that does not exist yet
-				if !path.IsAbs(to) {
-					to = path.Join(path.Dir(at), to)
+	return c.follow(p, 0).path
+}
+
+func (c *checker) follow(p string, links int) place {
+	if p == "/" || p == "." {
+		return place{p, true}
+	}
+	if known, ok := c.places[p]; ok {
+		return known
+	}
+	if links > maxLinks {
+		panic(errComplex)
+	}
+	parent := c.follow(path.Dir(p), links)
+	at := place{path: path.Join(parent.path, path.Base(p))}
+	if parent.exists {
+		if info, err := os.Lstat(at.path); err == nil {
+			at.exists = true
+			if info.Mode()&os.ModeSymlink != 0 {
+				if to, err := os.Readlink(at.path); err == nil {
+					if !path.IsAbs(to) {
+						to = parent.path + "/" + to
+					}
+					at = c.target(to, links+1)
 				}
-				return path.Join(to, rest)
 			}
 		}
-		if at == "/" || at == "." {
-			return p
-		}
-		rest = path.Join(path.Base(at), rest)
 	}
+	if c.places == nil {
+		c.places = map[string]place{}
+	}
+	c.places[p] = at
+	return at
+}
+
+// target follows what a link holds. There, .. means the parent of where the path before it leads.
+func (c *checker) target(to string, links int) place {
+	at := place{"/", true}
+	for _, part := range strings.Split(to, "/") {
+		switch part {
+		case "", ".":
+		case "..":
+			at = place{path.Dir(at.path), at.exists}
+		default:
+			at = c.follow(path.Join(at.path, part), links)
+		}
+	}
+	return at
 }
 
 // judge says why writing to a path should ask. An empty answer means that it need not.
@@ -93,7 +131,7 @@ func (c *checker) judge(st *state, p string) string {
 
 func (c *checker) judgeFull(p string) string {
 	real := c.real(p)
-	if protected.MatchString(strings.TrimPrefix(p, c.dir)) || protected.MatchString(strings.TrimPrefix(real, c.realDir)) {
+	if protected.MatchString(strings.TrimPrefix(p, c.dir)) || protected.MatchString(strings.TrimPrefix(real, c.real(c.dir))) {
 		return "writes to the protected path " + p
 	}
 	for _, w := range c.writable {
@@ -101,8 +139,8 @@ func (c *checker) judgeFull(p string) string {
 			return ""
 		}
 	}
-	project := c.dir != "" && !within(c.dir, c.home) && !within(c.realDir, c.real(c.home))
-	if project && within(c.dir, p) && within(c.realDir, real) {
+	project := c.dir != "" && !within(c.dir, c.home) && !within(c.real(c.dir), c.real(c.home))
+	if project && within(c.dir, p) && within(c.real(c.dir), real) {
 		return ""
 	}
 	return "writes outside the project, to " + p

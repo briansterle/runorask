@@ -89,7 +89,7 @@ var errComplex = errors.New("too complex")
 
 type checker struct {
 	dir, home string
-	realDir   string
+	places    map[string]place // where each path leads
 	writable  []string
 	windows   bool
 
@@ -169,7 +169,6 @@ func newChecker(o Options) *checker {
 		}
 	}
 	c.dir, c.home = c.clean(o.Dir), c.clean(home)
-	c.realDir = c.real(c.dir)
 	for _, w := range []string{"/tmp", "/private/tmp", "/var/tmp", "/var/folders", "/private/var/folders", c.clean(os.TempDir())} {
 		if !within(w, c.home) { // or the whole home folder would be a temporary one
 			c.writable = append(c.writable, w)

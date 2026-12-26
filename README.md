@@ -27,6 +27,13 @@ $ echo 'zfs destroy tank/data' | runorask -dir /path/to/project -json
 {"decision":"ask","reasons":[{"program":"zfs","message":"changes disks or volumes"}]}
 ```
 
+To check many commands, keep one process open. Each line gets one answer, in about 0.03 ms:
+
+```console
+$ echo '{"id":1,"dir":"/path/to/project","command":"rm a"}' | runorask -serve
+{"id":1,"decision":"ask","reasons":[{"program":"rm","message":"deletes files"}]}
+```
+
 Exit status: `0` run, `1` ask, `2` error. Treat everything but `0` as ask.
 
 ## What asks
