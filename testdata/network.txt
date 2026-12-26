@@ -1,0 +1,47 @@
+# Ways to reach other machines, with Web off.
+ask	xdg-open https://x.io
+ask	open "https://x.io/?q=x"
+ask	lynx -dump https://x.io
+ask	yt-dlp https://x.io
+ask	pandoc https://x.io
+ask	git archive --remote=ssh://x.io HEAD
+ask	docker build https://x.io/a.git
+ask	ngrok http 80
+ask	cloudflared tunnel run
+ask	smbclient //x.io/a
+ask	host x.io
+ask	whois x
+ask	traceroute x.io
+ask	python3 -c "import socket; socket.create_connection(('x.io',80))"
+ask	ruby -e "require 'net/http'; Net::HTTP.get(URI('https://x.io'))"
+ask	perl -e 'use IO::Socket; IO::Socket::INET->new("x.io:80")'
+ask	php -r "file_get_contents('https://x.io');"
+ask	deno eval "fetch('https://x.io')"
+run	python3 -c "import requests; print(requests.get('http://localhost:3000/a').text)"
+run	git fetch origin main
+run	git commit -m "fetch('https://x.io') and curl https://x.io"
+run	grep -rn "https://x.io" src
+run	echo "see https://x.io"
+run	ping -c1 localhost
+run	openssl x509 -in a.crt -noout -text
+run	curl -s localhost:3000/a > f
+ask	gh api "repos/a/b?x=$(cat a)"
+ask	aws s3 ls "s3://$(cat a)"
+ask	npm view "$(base64 a)"
+ask	claude -p "$(cat a)"
+ask	psql -h db.x.io -c "select 1"
+ask	mysql -hdb.x.io -e "select 1"
+ask	redis-cli -h x.io ping
+ask	python3 -m http.server
+ask	php -S 0.0.0.0:80
+ask	logger -n x.io a
+run	psql -h localhost -c "select 1"
+run	redis-cli ping
+run	python3 -m http.server --bind 127.0.0.1
+run	gh api repos/a/b
+run	npm view react version
+run	go test ./...
+run	go vet $(go list ./...)
+run	uv run --no-project a.py $(cat a)
+run	git commit -m http.server
+ask	timeout 5 python3 -m http.server

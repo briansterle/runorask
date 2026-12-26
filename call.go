@@ -57,9 +57,13 @@ func (c *checker) program(st *state, args arglist, in input) {
 	if !namesOnly[name] {
 		p.secrets()
 	}
+	p.sends()
 	if check, ok := special[name]; ok {
 		check(p)
 		return
+	}
+	if !namesOnly[name] && patternOptions[name] == "" {
+		p.addresses()
 	}
 	if r, ok := rules[name]; ok {
 		p.apply(r)

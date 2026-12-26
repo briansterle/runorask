@@ -24,7 +24,7 @@ func init() {
 		"chmod": (*call).mode, "chown": (*call).mode, "chgrp": (*call).mode, "chflags": (*call).mode,
 		"sed": (*call).sed, "awk": (*call).awk, "perl": (*call).perl, "uniq": (*call).uniq, "jq": (*call).jq,
 		"tar": (*call).tar, "unzip": (*call).unzip, "python": (*call).python, "node": (*call).code, "ruby": (*call).code, "php": (*call).code, "deno": (*call).code, "lua": (*call).code,
-		"git": (*call).git, "gh": (*call).gh, "glab": (*call).gh, "curl": (*call).fetch, "wget": (*call).fetch, "http": (*call).fetch, "https": (*call).fetch, "xh": (*call).fetch,
+		"git": (*call).git, "gh": (*call).gh, "glab": (*call).gh, "curl": (*call).fetch, "openssl": (*call).openssl, "dig": (*call).lookup, "nslookup": (*call).lookup, "host": (*call).lookup, "drill": (*call).lookup, "ping": (*call).lookup, "ping6": (*call).lookup, "traceroute": (*call).lookup, "tracepath": (*call).lookup, "mtr": (*call).lookup, "whois": (*call).lookup, "wget": (*call).fetch, "aria2c": (*call).fetch, "axel": (*call).fetch, "http": (*call).fetch, "https": (*call).fetch, "xh": (*call).fetch,
 		"npm": (*call).npm, "pnpm": (*call).npm, "yarn": (*call).npm, "bun": (*call).npm, "npx": (*call).npx,
 		"uv": (*call).uv, "make": (*call).targets, "just": (*call).targets, "task": (*call).targets, "rake": (*call).targets, "mage": (*call).targets,
 		"psql": (*call).sql, "mysql": (*call).sql, "sqlite3": (*call).sql, "duckdb": (*call).sql, "sqlcmd": (*call).sql, "clickhouse-client": (*call).sql, "mongosh": (*call).sql, "mongo": (*call).sql, "cqlsh": (*call).sql,
@@ -718,6 +718,7 @@ var (
 )
 
 func (p *call) source(code string) {
+	p.codeNetwork(code)
 	if codeDeletes.MatchString(code) {
 		p.why(deletes)
 	}
@@ -940,6 +941,11 @@ func (p *call) git() {
 		if o.has("-O --open-files-in-pager") {
 			p.why("runs another program")
 		}
+	case "fetch", "pull", "ls-remote", "archive":
+		for _, a := range args[1:] {
+			word := strings.TrimPrefix(a.s, "--remote=")
+			p.address(word)
+		}
 	case "difftool", "mergetool":
 		if o.has("-x --extcmd") {
 			p.why("runs another program")
@@ -1067,8 +1073,10 @@ func (p *call) fetch() {
 			}
 		}
 		if !localURL.MatchString(url) {
-			p.why("uses the network")
-			return
+			if !p.reads(url) {
+				p.why("uses the network")
+				return
+			}
 		}
 	}
 }

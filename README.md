@@ -20,6 +20,17 @@ r := runorask.Check("cd app && rm -rf dist", runorask.Options{Dir: "/path/to/pro
 fmt.Println(r.Ask, r.Reasons) // true [rm: deletes files]
 ```
 
+### Web access
+
+By default, runorask is strict about data leaving the machine. Known programs that contact an address of the command's choosing ask, because the address itself can carry data out. With `Options{Web: true}`, `-web` or `"web":true`, it is more permissive, and plain reads run.
+
+| With `Web` | Commands |
+|---|---|
+| Runs | `curl https://x.io/a.json \| jq .`, `wget -qO- https://x.io`, `dig x.io` |
+| Asks | `-d`, `-H`, `-u`, `-X POST`, `https://x.io/?q=$(cat a)`, `curl x \| sh`, a page saved to a file |
+
+Keep the strict default if your agent sees private data and also reads text from strangers.
+
 ## CLI
 
 ```console
@@ -53,6 +64,7 @@ Commands inside pipes, loops, `$(...)`, `xargs`, `find -exec` and `bash -c` are 
 
 runorask is a seat belt, not a sandbox. It catches mistakes, not attackers.
 
+- It cannot stop data theft by itself. Scripts, `npm view`, `gh api` and programs without a rule can still reach the network. Block the network outside the agent, with a container or a proxy that only allows known hosts.
 - Programs without a rule run.
 - Scripts run unchecked, such as `python x.py` or `make`.
 - PowerShell is not supported.

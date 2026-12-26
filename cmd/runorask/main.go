@@ -1,7 +1,7 @@
 // Command runorask says whether a bash command can run by itself.
 //
-//	runorask [-dir folder] [-json] 'command'
-//	runorask [-dir folder] [-json] < command.sh
+//	runorask [-dir folder] [-web] [-json] 'command'
+//	runorask [-dir folder] [-web] [-json] < command.sh
 //	runorask -serve
 //
 // The exit status is 0 for run, 1 for ask and 2 for wrong use, such as an empty command. Treat everything but 0 as ask.
@@ -25,6 +25,7 @@ func main() {
 	dir := flag.String("dir", "", "project folder, where the command would run (default: this folder)")
 	asJSON := flag.Bool("json", false, "print JSON")
 	stay := flag.Bool("serve", false, "answer JSON lines from standard input until it ends")
+	web := flag.Bool("web", false, "let commands read web pages, if they send nothing but a fixed address")
 	flag.CommandLine.Init("runorask", flag.ContinueOnError)
 	if flag.CommandLine.Parse(os.Args[1:]) != nil {
 		os.Exit(2)
@@ -59,7 +60,7 @@ func main() {
 		*dir = here
 	}
 
-	result := runorask.Check(command, runorask.Options{Dir: *dir})
+	result := runorask.Check(command, runorask.Options{Dir: *dir, Web: *web})
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(answerTo(result)); err != nil {
 			fail(err.Error())
@@ -79,6 +80,7 @@ type question struct {
 	ID      int64  `json:"id"`
 	Dir     string `json:"dir"`
 	Command string `json:"command"`
+	Web     bool   `json:"web"`
 }
 
 type answer struct {
@@ -107,7 +109,7 @@ func serve(in io.Reader, out io.Writer) error {
 		}
 		result := runorask.Result{Ask: true, Reasons: []runorask.Reason{{Message: "the command is empty"}}}
 		if strings.TrimSpace(q.Command) != "" {
-			result = runorask.Check(q.Command, runorask.Options{Dir: q.Dir})
+			result = runorask.Check(q.Command, runorask.Options{Dir: q.Dir, Web: q.Web})
 		}
 		a := answerTo(result)
 		a.ID = q.ID

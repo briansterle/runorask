@@ -30,6 +30,10 @@ type Options struct {
 
 	// Writable lists more folders where writes do not ask. Temporary folders are always included.
 	Writable []string
+
+	// Web lets commands read from the web without asking, such as curl with a fixed address and nothing to send.
+	// An address can carry data out, so leave it off if the agent sees private data and also text from strangers.
+	Web bool
 }
 
 // Reason says why a command should ask.
@@ -83,6 +87,11 @@ func Check(command string, o Options) (result Result) {
 			c.stmt(st.copy(), f.body)
 		}
 	}
+
+	// A page that is saved could be run later.
+	if c.fetched && c.wrote {
+		c.ask("", "reads from the web and writes a file")
+	}
 	return
 }
 
@@ -93,6 +102,7 @@ type checker struct {
 	places    map[string]place // where each path leads
 	writable  []string
 	windows   bool
+	web       bool
 
 	reasons   []Reason
 	depth     int
@@ -100,6 +110,8 @@ type checker struct {
 	visited   map[*syntax.Stmt]bool
 	functions []*function
 	shallow   bool // do not look inside $(...)
+	fetched   bool // a program shows a web page
+	wrote     bool // a program writes a file
 }
 
 // state is what the shell knows at one point of the script.
@@ -158,7 +170,7 @@ func union(a, b []string) []string {
 }
 
 func newChecker(o Options) *checker {
-	c := &checker{visited: map[*syntax.Stmt]bool{}}
+	c := &checker{visited: map[*syntax.Stmt]bool{}, web: o.Web}
 	home := o.Home
 	if home == "" {
 		home, _ = os.UserHomeDir()

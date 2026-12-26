@@ -11,7 +11,7 @@ func TestServe(t *testing.T) {
 	var in, out bytes.Buffer
 	commands := []string{"ls", "rm a", "", "echo 'two\nlines ü'", "echo x > a", "cd .. && touch a"}
 	for i, c := range commands {
-		json.NewEncoder(&in).Encode(question{int64(i + 1), "/srv/me/project", c})
+		json.NewEncoder(&in).Encode(question{ID: int64(i + 1), Dir: "/srv/me/project", Command: c})
 	}
 	if err := serve(&in, &out); err != nil {
 		t.Fatal(err)
@@ -25,6 +25,11 @@ func TestServe(t *testing.T) {
 		if err := json.Unmarshal([]byte(got[i]), &a); err != nil || a.ID != int64(i+1) || a.Decision != want || (want == "ask") != (len(a.Reasons) > 0) || a.Reasons == nil {
 			t.Errorf("%q: %s", commands[i], got[i])
 		}
+	}
+	out.Reset()
+	in.WriteString(`{"id":1,"command":"curl https://example.com"}{"id":2,"web":true,"command":"curl https://example.com"}`)
+	if err := serve(&in, &out); err != nil || !strings.Contains(out.String(), `"id":1,"decision":"ask"`) || !strings.Contains(out.String(), `"id":2,"decision":"run"`) {
+		t.Errorf("web: %v %s", err, out.String())
 	}
 	if err := serve(strings.NewReader(`{"id":1,"command":"ls"} nonsense`), &out); err == nil {
 		t.Error("a line that is no JSON gives no error")

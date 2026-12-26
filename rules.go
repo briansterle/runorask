@@ -44,8 +44,8 @@ var namesOnly = set("ls stat test [ echo printf basename dirname realpath readli
 var always = map[string]string{
 	"rm unlink rmdir shred srm trash rimraf truncate del erase": deletes,
 	"sudo su doas runas pkexec":                                 root,
-	"ssh scp sftp ftp telnet socat rclone lftp mosh sshpass ssh-copy-id autossh ansible ansible-pull ansible-console wsl":        remote,
-	"mkfs fdisk sfdisk gdisk sgdisk parted wipefs blkdiscard mkswap mdadm lvremove vgremove pvremove cryptsetup diskpart umount": disks,
+	"ssh scp sftp ftp telnet socat rclone lftp mosh ngrok cloudflared smbclient snmpget snmpwalk snmpset sshpass ssh-copy-id autossh ansible ansible-pull ansible-console wsl": remote,
+	"mkfs fdisk sfdisk gdisk sgdisk parted wipefs blkdiscard mkswap mdadm lvremove vgremove pvremove cryptsetup diskpart umount":                                               disks,
 	"shutdown reboot halt poweroff init telinit": "stops this computer",
 	"killall pkill xkill taskkill":               stops,
 	"uvx":                                        "downloads and runs a program",

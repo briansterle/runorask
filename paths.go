@@ -151,6 +151,7 @@ func (c *checker) outside(st *state, p string) bool {
 }
 
 func (c *checker) write(st *state, program, p string) {
+	c.wrote = c.wrote || !device.MatchString(p)
 	if why := c.judge(st, p); why != "" {
 		c.ask(program, why)
 	} else if isKnown(p) && holdsSecrets(p) && c.exists(st, p) {
