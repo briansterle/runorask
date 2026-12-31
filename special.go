@@ -16,7 +16,13 @@ func init() {
 		"cd": (*call).cd, "pushd": (*call).cd, "popd": func(p *call) { p.enter(p.st, "-") },
 		"sh": (*call).sh, "eval": (*call).eval, "trap": (*call).trap, "alias": (*call).alias, ".": func(*call) {},
 		"env": (*call).env, "printenv": (*call).printenv, "export": func(*call) {}, "set": (*call).set, "read": (*call).read, "mapfile": (*call).read, "readarray": (*call).read,
-		"shift": func(p *call) { p.st.vars["@"] = variable{[]string{unknown}, true}; delete(p.st.vars, "1") },
+		"shift": func(p *call) {
+			if p.permissive && p.shifted() {
+				return
+			}
+			p.st.vars["@"] = variable{[]string{unknown}, true}
+			delete(p.st.vars, "1")
+		},
 		"xargs": (*call).xargs, "parallel": (*call).parallel, "dd": (*call).dd, "nc": (*call).nc, "ncat": (*call).nc, "netcat": (*call).nc, "mount": (*call).mount, "networksetup": (*call).networksetup,
 		"poetry": (*call).poetry, "pipenv": (*call).poetry, "mise": (*call).poetry, "tmux": (*call).tmux, "hyperfine": (*call).hyperfine, "nix-shell": (*call).nixShell,
 		"patch": (*call).patch, "zip": (*call).zip, "split": (*call).split, "yq": (*call).yq, "cargo": (*call).cargo, "bundle": (*call).bundle, "ninja": (*call).targets, "mvn": (*call).targets, "gradle": (*call).targets, "find": (*call).find, "fd": (*call).fd,
@@ -134,21 +140,26 @@ func (p *call) stdin() {
 
 // text judges a script that is given as text.
 func (p *call) text(script string) {
-	if !isKnown(script) {
+	if !p.certainText(script) {
 		p.why("runs text that is only known when it runs")
 	}
-	p.shellIn(strings.NewReplacer(unknown, "x", listed, "x").Replace(script))
+	p.shellIn(strings.NewReplacer(unknown, "x", listed, "x", dull, "", mine, "").Replace(script))
+}
+
+// certainText reports whether a script can be judged. In the permissive mode, text from the user's files counts as a script file.
+func (p *call) certainText(script string) bool {
+	return isKnown(script) || (p.permissive && p.st.limit == free && isMine(script))
 }
 
 func (p *call) shellIn(script string) { p.script(p.st.copy(), script) }
 
 func (p *call) eval() {
 	script := strings.Join(p.args.texts(), " ")
-	if !isKnown(script) {
+	if !p.certainText(script) {
 		p.why("runs text that is only known when it runs")
 		return
 	}
-	p.shell(script)
+	p.shell(dropMine.Replace(script))
 }
 
 func (p *call) trap() {
@@ -218,6 +229,9 @@ func (p *call) printenv() {
 }
 
 func (p *call) set() {
+	if len(p.args) > 0 && setsExit.MatchString(p.args[0].s) {
+		p.st.strict = true
+	}
 	if len(p.args) == 0 {
 		p.why("prints the environment, which can hold secrets")
 	}
@@ -327,7 +341,9 @@ func (p *call) find() {
 		case "-f":
 			roots = true
 		case "-delete":
-			p.why(deletes)
+			if !p.permissive || !p.clears() {
+				p.why(deletes)
+			}
 		case "-fprint", "-fprint0", "-fprintf", "-fls":
 			if i+1 < len(p.args) {
 				p.writes(p.args[i+1].s)
@@ -435,6 +451,7 @@ func (p *call) tmux() {
 		return
 	}
 	switch sub := o.rest[0]; {
+	case p.permissive && (sub == "kill-session" || sub == "kill-window" || sub == "kill-pane") && len(o.values("-t")) > 0 && !o.has("-a"):
 	case strings.HasPrefix(sub, "kill"):
 		p.why(stops)
 	case strings.HasPrefix(sub, "new"), strings.HasPrefix(sub, "split"), strings.HasPrefix(sub, "respawn"):
@@ -519,6 +536,9 @@ func (p *call) bundle() {
 }
 
 func (p *call) copy() {
+	if p.permissive {
+		p.keepCopy()
+	}
 	o := p.parse("-t -S -m -o -g --target-directory --suffix --mode --owner --group")
 	if p.name == "install" && o.has("-d --directory") {
 		for _, f := range o.rest {
@@ -565,6 +585,9 @@ func (p *call) rsync() {
 	}
 	for _, x := range o.options {
 		if strings.HasPrefix(x.name, "--del") || x.name == "--remove-source-files" {
+			if n := len(o.rest); p.permissive && x.name != "--remove-source-files" && n > 0 && p.deletable(arg{s: o.rest[n-1] + "/x", glob: true}, true) {
+				continue
+			}
 			p.why(deletes)
 		}
 	}
@@ -691,7 +714,12 @@ func (p *call) tar() {
 }
 
 // folder is for programs that write files into a folder with names that the command does not show.
-func (p *call) folder(f string) { p.writes(strings.TrimSuffix(f, "/") + "/x") }
+func (p *call) folder(f string) {
+	if p.permissive {
+		p.writes(f) // a new file may be harmless, but these could replace old ones
+	}
+	p.writes(strings.TrimSuffix(f, "/") + "/x")
+}
 
 func (p *call) unzip() {
 	o := p.parse("-d -x -P")
@@ -718,6 +746,9 @@ var (
 )
 
 func (p *call) source(code string) {
+	if p.permissive && p.fetches > 0 && strings.Contains(code, dull) {
+		p.why("runs text from the web")
+	}
 	p.codeNetwork(code)
 	if codeDeletes.MatchString(code) {
 		p.why(deletes)
@@ -899,6 +930,10 @@ func (p *call) git() {
 	}
 	if hooked := noVerify[sub[0]]; hooked != "" && o.has(hooked) {
 		p.why(noHooks)
+	}
+	set := slices.ContainsFunc(p.args[:len(p.args)-len(args)], func(a arg) bool { return strings.HasPrefix(a.s, "-c") })
+	if p.permissive && !(set && args[0].s == "push") && p.gitRelaxed(st, args, o) { // a setting can change what a push does
+		return
 	}
 	for _, d := range gitRules {
 		if o.starts(d.words) && (d.options == "" || o.has(d.options)) {
@@ -1167,6 +1202,9 @@ func (p *call) npx() { p.local(p.args) }
 
 // local judges npx x. It only downloads x if the project does not have it.
 func (p *call) local(args arglist) {
+	if p.permissive && p.npxTool(args) {
+		return
+	}
 	never := false
 	for len(args) > 0 && strings.HasPrefix(args[0].s, "-") {
 		if args[0].s == "--no-install" || args[0].s == "--no" {

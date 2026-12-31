@@ -266,7 +266,7 @@ func (c *checker) param(st *state, p *syntax.ParamExp) []string {
 		if v.array {
 			return known
 		}
-		return each(known, func(string) string { return unknown })
+		return each(known, unsure)
 	case p.Exp == nil:
 		return known
 	}
@@ -336,7 +336,7 @@ func glob(pattern string) string {
 // trim does ${s#pattern}, ${s##pattern}, ${s%pattern} and ${s%%pattern}.
 func trim(s, pattern string, prefix, longest bool) string {
 	if strings.Contains(s, unknown) || !isKnown(pattern) {
-		return unknown
+		return unsure(s)
 	}
 	re, err := regexp.Compile("^(?:" + glob(pattern) + ")$")
 	if err != nil || len(s) > 4096 {
@@ -360,7 +360,7 @@ func trim(s, pattern string, prefix, longest bool) string {
 
 func replace(s, pattern, with string, all bool) string {
 	if strings.Contains(s, unknown) || !isKnown(pattern) || strings.Contains(with, unknown) {
-		return unknown
+		return unsure(s)
 	}
 	anchor := ""
 	if strings.HasPrefix(pattern, "#") {
@@ -394,6 +394,11 @@ func (c *checker) output(st *state, sub *syntax.CmdSubst) []string {
 	}
 	c.stmts(st.copy(), sub.Stmts)
 	if len(sub.Stmts) == 1 {
+		if c.permissive {
+			if out := c.translated(st, sub.Stmts[0]); out != nil {
+				return out
+			}
+		}
 		if call, ok := sub.Stmts[0].Cmd.(*syntax.CallExpr); ok {
 			if out := c.printed(st, c.words(st, call.Args).texts(), sub.Stmts[0].Redirs); out != nil {
 				return out
@@ -410,16 +415,25 @@ func (c *checker) output(st *state, sub *syntax.CmdSubst) []string {
 		}
 		return safe
 	})
-	if safe {
-		return []string{listed}
+	mark := ""
+	if c.permissive {
+		mark = c.origin(st, sub)
 	}
-	return []string{unknown}
+	if safe {
+		return []string{listed + mark}
+	}
+	return []string{unknown + mark}
 }
 
 // printed knows the exact output of a few programs.
 func (c *checker) printed(st *state, args []string, redirects []*syntax.Redirect) []string {
 	if len(args) == 0 {
 		return nil
+	}
+	if c.permissive {
+		if out := c.printedMore(st, args); out != nil {
+			return out
+		}
 	}
 	switch path.Base(args[0]) {
 	case "pwd":

@@ -131,6 +131,17 @@ func (c *checker) judge(st *state, p string) string {
 
 func (c *checker) judgeFull(p string) string {
 	real := c.real(p)
+	if c.permissive {
+		for home, full := range map[string]string{c.home: p, c.real(c.home): real} {
+			rest, ok := strings.CutPrefix(full, home)
+			if !ok || !notes.MatchString(rest) {
+				break
+			}
+			if full == real {
+				return ""
+			}
+		}
+	}
 	if protected.MatchString(strings.TrimPrefix(p, c.dir)) || protected.MatchString(strings.TrimPrefix(real, c.real(c.dir))) {
 		return "writes to the protected path " + p
 	}
@@ -143,6 +154,9 @@ func (c *checker) judgeFull(p string) string {
 	if project && within(c.dir, p) && within(c.real(c.dir), real) {
 		return ""
 	}
+	if c.permissive && !c.windows && c.elsewhereAtHome(p) && c.elsewhereAtHome(real) {
+		return ""
+	}
 	return "writes outside the project, to " + p
 }
 
@@ -152,6 +166,16 @@ func (c *checker) outside(st *state, p string) bool {
 
 func (c *checker) write(st *state, program, p string) {
 	c.wrote = c.wrote || !device.MatchString(p)
+	if st.limit != free && !device.MatchString(p) {
+		c.ask(program, st.limit.why())
+		return
+	}
+	if len(c.texts) > 0 && !device.MatchString(p) { // it may be one of these
+		clear(c.texts)
+	}
+	if st.web {
+		c.keep(st, p)
+	}
 	if why := c.judge(st, p); why != "" {
 		c.ask(program, why)
 	} else if isKnown(p) && holdsSecrets(p) && c.exists(st, p) {
@@ -199,6 +223,9 @@ func (c *checker) enter(st *state, p string) {
 	if len(next) == 0 {
 		next = []string{""}
 	}
+	if c.permissive && !st.strict && !c.arrives(next) {
+		st.stayed = union(st.stayed, from)
+	}
 	st.cwds, st.prev = next, from
 }
 
@@ -234,6 +261,9 @@ func (c *checker) secret(program string, a arg) {
 					found = true
 				}
 			}
+		}
+		if c.permissive {
+			found = found && !openFiles.MatchString(p) || rootSecrets.MatchString(p)
 		}
 		if found {
 			c.ask(program, "names a file that can hold secrets, "+p)

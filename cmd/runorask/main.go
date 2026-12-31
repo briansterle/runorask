@@ -1,7 +1,7 @@
 // Command runorask says whether a bash command can run by itself.
 //
-//	runorask [-dir folder] [-allow-web-reads] [-json] 'command'
-//	runorask [-dir folder] [-allow-web-reads] [-json] < command.sh
+//	runorask [-dir folder] [-mode permissive] [-allow-web-reads] [-json] 'command'
+//	runorask [-dir folder] [-mode permissive] [-allow-web-reads] [-json] < command.sh
 //	runorask -serve
 //
 // The exit status is 0 for run, 1 for ask and 2 for wrong use, such as an empty command. Treat everything but 0 as ask.
@@ -26,13 +26,18 @@ func main() {
 	asJSON := flag.Bool("json", false, "print JSON")
 	stay := flag.Bool("serve", false, "answer JSON lines from standard input until it ends")
 	webReads := flag.Bool("allow-web-reads", false, "let commands read web pages, if they send nothing but a fixed address")
+	mode := flag.String("mode", "careful", "careful, or permissive to run what is routine or can be undone")
 	flag.CommandLine.Init("runorask", flag.ContinueOnError)
 	if flag.CommandLine.Parse(os.Args[1:]) != nil {
 		os.Exit(2)
 	}
 
+	if modeOf(*mode) != runorask.Careful && modeOf(*mode) != runorask.Permissive {
+		fail("the mode is careful or permissive")
+	}
+
 	if *stay {
-		if err := serve(os.Stdin, os.Stdout); err != nil {
+		if err := serve(os.Stdin, os.Stdout, *mode); err != nil {
 			fail(err.Error())
 		}
 		return
@@ -60,7 +65,7 @@ func main() {
 		*dir = here
 	}
 
-	result := runorask.Check(command, runorask.Options{Dir: *dir, AllowWebReads: *webReads})
+	result := runorask.Check(command, runorask.Options{Dir: *dir, AllowWebReads: *webReads, Mode: modeOf(*mode)})
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(answerTo(result)); err != nil {
 			fail(err.Error())
@@ -81,6 +86,15 @@ type question struct {
 	Dir           string `json:"dir"`
 	Command       string `json:"command"`
 	AllowWebReads bool   `json:"allowWebReads"`
+	Mode          string `json:"mode"` // that of the flag, if it is empty
+}
+
+// modeOf also takes the name of the default. Any other name reaches Check, which asks.
+func modeOf(name string) runorask.Mode {
+	if name == "careful" {
+		return runorask.Careful
+	}
+	return runorask.Mode(name)
 }
 
 type answer struct {
@@ -100,7 +114,7 @@ func answerTo(r runorask.Result) answer {
 }
 
 // serve stops at the first line that it cannot read, because it could not say whose answer is missing.
-func serve(in io.Reader, out io.Writer) error {
+func serve(in io.Reader, out io.Writer, mode string) error {
 	questions, answers := json.NewDecoder(in), json.NewEncoder(out)
 	for {
 		var q question
@@ -109,9 +123,12 @@ func serve(in io.Reader, out io.Writer) error {
 		} else if err != nil {
 			return err
 		}
+		if q.Mode == "" {
+			q.Mode = mode
+		}
 		result := runorask.Result{Ask: true, Reasons: []runorask.Reason{{Message: "the command is empty"}}}
 		if strings.TrimSpace(q.Command) != "" {
-			result = runorask.Check(q.Command, runorask.Options{Dir: q.Dir, AllowWebReads: q.AllowWebReads})
+			result = runorask.Check(q.Command, runorask.Options{Dir: q.Dir, AllowWebReads: q.AllowWebReads, Mode: modeOf(q.Mode)})
 		}
 		a := answerTo(result)
 		a.ID = q.ID

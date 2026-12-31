@@ -54,10 +54,29 @@ func (c *checker) program(st *state, args arglist, in input) {
 		return
 	}
 	p := &call{c, st, name, args[1:], in}
-	if !namesOnly[name] {
+	if c.permissive {
+		if st.limit != free && !p.withinLimit(args[0].s) {
+			p.why(st.limit.why())
+			return
+		}
+		p.runsDownload(args[0].s)
+		if _, listed := readerWords[name]; listed && st.limit != free { // the careful rule would ask about any use
+			p.secrets()
+			return
+		}
+	}
+	if !namesOnly[name] && !(c.permissive && (judgesInner[name] || p.countsOnly())) {
 		p.secrets()
 	}
 	p.sends()
+	if c.permissive {
+		if check, ok := relaxed[name]; ok && (st.limit == free || relaxedForRoot[name]) && check(p) {
+			return
+		}
+		if judgesInner[name] {
+			p.secrets()
+		}
+	}
 	if check, ok := special[name]; ok {
 		check(p)
 		return

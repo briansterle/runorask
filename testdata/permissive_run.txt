@@ -1,0 +1,133 @@
+# These run in the permissive mode. Without it, every one of them asks.
+curl -s -A Mozilla/5.0 https://x.io/a
+curl -sSLo page.html https://x.io/a
+curl -s https://x.io/a > a.html; grep x a.html
+curl -s https://x.io/a.json | python3 -c 'import json,sys; print(json.load(sys.stdin))' > b
+curl -sG https://x.io/search --data-urlencode "q=a b" -d n=3
+curl -H 'Accept: application/json' https://x.io
+get() { curl -sL -A x "$1"; }; get https://x.io/a; get https://x.io/b
+v=$(curl -s https://x.io/latest | jq -r .tag); curl -sLo a.tgz "https://x.io/$v/a.tgz"
+t=$(date +%s); curl -s "https://x.io/a?t=$t"
+wget https://x.io/a.tgz && tar xzf a.tgz
+wget -q -O a.json https://x.io/a.json
+wget -nv https://x.io/a.json
+curl -s https://x.io/a.json > a.json; python3 show.py a.json
+cat > show.py <<'E'\nprint(1)\nE\ncurl -s https://x.io/a | python3 show.py
+echo | openssl s_client -connect x.io:443
+python3 -c "import urllib.request as u; print(u.urlopen(url).read())"
+timeout 1 bash -c 'echo > /dev/tcp/box/22'
+for i in $(seq 1 254); do ping -c1 10.0.0.$i; done
+rm notes.txt
+rm -rf dist
+rm -rf build node_modules
+rm -rf web/node_modules
+rm -f a.log
+rm -f *.log
+rm -rf /tmp/work
+d=$(mktemp -d); rm -rf "$d"
+d=$(mktemp -d -p /tmp/work); touch $d/a; rm -rf $d
+rmdir empty
+find . -name '*.pyc' -delete
+find build -type f -delete
+rsync -a --delete src/ dist/
+git push origin feature
+git push -u origin fix/login
+git push --force-with-lease origin feature
+git push origin HEAD:refs/heads/feature
+git push --dry-run origin main
+git switch -c feature && git add -A && git commit -qm x && git push -u origin HEAD
+git checkout -b feature && git push
+git pull
+git pull --rebase
+git fetch && git rebase origin/main
+git clone https://x.io/a.git /tmp/a
+git submodule update --init
+git branch -d feature
+git worktree remove ../wt
+git worktree prune
+git rm old.go
+npm install
+npm ci
+npm install -D typescript
+pnpm add zod@3
+yarn
+npx eslint .
+npx -y prettier@3 --check .
+uvx ruff check
+uvx --from pyyaml python -c "import yaml"
+uv sync
+uv add httpx
+pip install -r requirements.txt
+cargo add serde
+go get x.io/a@latest
+bundle install
+docker compose up -d
+docker compose down
+docker compose restart web
+docker compose exec web ls
+docker restart web
+docker pull alpine
+docker run --rm alpine sh -c 'rm -rf /x'
+docker run --rm -v "$PWD":/w -w /w alpine ls
+ssh box uptime
+ssh -o ConnectTimeout=5 me@box 'systemctl status nginx; journalctl -u nginx -n 50 | tail'
+for h in a b; do ssh $h 'df -h; docker ps'; done
+ssh box 'sudo journalctl -n 5'
+ssh box 'zpool status && cat /etc/os-release'
+ssh -G box
+ssh -T git@github.com
+sudo cat /var/log/messages
+sudo ls /root
+sudo journalctl -u nginx -n 20
+sudo nft list ruleset
+sudo dmidecode -t memory
+sudo -n true
+sudo sh -c 'ls /root | head'
+sudo find /var -name '*.log'
+sudo systemctl status nginx
+sudo dnf install -y jq
+sudo dnf history list
+sudo apt-get update && sudo apt-get install -y jq
+sudo pacman -S jq
+brew install jq
+ansible-playbook site.yaml --check
+ansible-playbook site.yaml --check --diff --limit "$(hostname)"
+ansible-playbook -c local setup.yaml
+ansible-playbook -i localhost, test.yaml
+ansible web -m ping
+ansible web -m debug -a 'var=x'
+ansible web -a uptime
+env | grep -iE 'make|jobs'
+kill 4242
+kill $pid
+pkill -f dev-server
+tmux kill-session -t work
+export LD_LIBRARY_PATH=$PWD/lib; ls
+eval "$(sed -n '/^run() {/,/^}/p' build.sh)"
+eval "$(ssh-agent -s)"
+echo x >> ~/.claude/projects/a/memory/MEMORY.md
+echo x > ~/other/notes.txt
+cat ~/.ssh/config
+gh api "repos/a/b/commits/$sha"
+gh pr checkout 3
+curl -s https://x.io/a > a; for p in $(grep -o '/p/[a-z]*' a); do curl -s "https://x.io$p"; done
+sudo sshd -T | grep -i forward
+sudo cloud-init status --long
+cd /tmp/missing-folder && rm -rf ./x/*
+d=$(mktemp -d); cd $d; rm -rf a
+mkdir -p /tmp/w; cd /tmp/w; rm -rf a
+sudo tshark -r /tmp/a.pcap -Y dns -T fields -e ip.src | sort | uniq -c
+sudo tcpdump -nr a.pcap
+sudo ethtool eth0
+sudo ethtool -i eth0
+sudo firewall-cmd --state
+sudo firewall-cmd --zone=public --list-all
+sudo firewall-cmd --get-active-zones
+sudo fail2ban-client status sshd
+ssh box 'hostname -s; date -u +%F; sudo mount | grep nfs'
+ssh box 'sudo grep -c PresharedKey /etc/wireguard/wg0.conf'
+sudo grep -r NOPASSWD /etc/sudoers.d/
+cat > /tmp/a.sh <<'E'\nuptime\nsudo ss -tulpn\nE\nfor h in a b; do ssh $h 'bash -s' < /tmp/a.sh; done
+ssh box 'sudo dnf -q check-update | head; sudo sysctl net.ipv4.ip_forward; sudo aa-status'
+ssh box 'sudo find /etc -name "*.crt" | while read f; do openssl x509 -in "$f" -noout -enddate; done'
+sudo testparm -s 2>/dev/null

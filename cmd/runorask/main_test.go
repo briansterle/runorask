@@ -13,7 +13,7 @@ func TestServe(t *testing.T) {
 	for i, c := range commands {
 		json.NewEncoder(&in).Encode(question{ID: int64(i + 1), Dir: "/srv/me/project", Command: c})
 	}
-	if err := serve(&in, &out); err != nil {
+	if err := serve(&in, &out, "careful"); err != nil {
 		t.Fatal(err)
 	}
 	got := strings.Split(strings.TrimSpace(out.String()), "\n")
@@ -28,10 +28,20 @@ func TestServe(t *testing.T) {
 	}
 	out.Reset()
 	in.WriteString(`{"id":1,"command":"curl https://example.com"}{"id":2,"allowWebReads":true,"command":"curl https://example.com"}`)
-	if err := serve(&in, &out); err != nil || !strings.Contains(out.String(), `"id":1,"decision":"ask"`) || !strings.Contains(out.String(), `"id":2,"decision":"run"`) {
+	if err := serve(&in, &out, "careful"); err != nil || !strings.Contains(out.String(), `"id":1,"decision":"ask"`) || !strings.Contains(out.String(), `"id":2,"decision":"run"`) {
 		t.Errorf("allowWebReads: %v %s", err, out.String())
 	}
-	if err := serve(strings.NewReader(`{"id":1,"command":"ls"} nonsense`), &out); err == nil {
+	out.Reset()
+	in.WriteString(`{"id":1,"dir":"/srv/me/project","command":"rm a"}{"id":2,"dir":"/srv/me/project","mode":"permissive","command":"rm a"}{"id":3,"mode":"careful","dir":"/srv/me/project","command":"rm a"}{"id":4,"mode":"other","command":"ls"}`)
+	if err := serve(&in, &out, "careful"); err != nil {
+		t.Error(err)
+	}
+	for _, want := range []string{`"id":1,"decision":"ask"`, `"id":2,"decision":"run"`, `"id":3,"decision":"ask"`, `"id":4,"decision":"ask"`} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("mode: no %s in %s", want, out.String())
+		}
+	}
+	if err := serve(strings.NewReader(`{"id":1,"command":"ls"} nonsense`), &out, "careful"); err == nil {
 		t.Error("a line that is no JSON gives no error")
 	}
 }

@@ -44,13 +44,16 @@ func (p *call) addresses() {
 var (
 	online = set("gh glab npm pnpm yarn pip pip3 uv cargo go gem aws gcloud gsutil az claude codex gemini llm aichat vercel netlify wrangler heroku fly flyctl")
 
+	// ownService only talks to a registry, or to an account of the user.
+	ownService = set("gh glab npm pnpm yarn pip pip3 uv cargo go gem")
+
 	// These options name the server of a database.
 	servers = map[string]string{"psql": "-h --host", "pg_dump": "-h --host", "mysql": "-h --host", "mysqldump": "-h --host", "mariadb": "-h --host", "redis-cli": "-h -u", "mongosh": "--host", "clickhouse-client": "-h --host"}
 )
 
 // sends asks about programs that would send unknown text away, reach a database elsewhere or serve files.
 func (p *call) sends() {
-	if online[p.name] && !(len(p.args) > 0 && in("run test t build vet exec fmt check clippy bench generate", p.args[0].s)) {
+	if online[p.name] && !(p.permissive && ownService[p.name]) && !(len(p.args) > 0 && in("run test t build vet exec fmt check clippy bench generate", p.args[0].s)) {
 		for _, a := range p.args {
 			if !isKnown(a.s) {
 				p.why("sends text to another machine that is only known when it runs")
@@ -160,7 +163,21 @@ var (
 	codeGets  = regexp.MustCompile(`\b(requests\.get|urlopen|httpx\.get|fetch)\(\s*['"](https?://[^'"]*)['"]\s*\)`)
 )
 
+var pythonNetwork = regexp.MustCompile(`\b(import|from)\s[\w., ]*\b(requests|urllib\w*|httpx|aiohttp|http|socket|smtplib|ftplib|telnetlib|paramiko|asyncio|websockets?)\b|\b__import__\b|\bimport_module\b`)
+
 func (p *call) codeNetwork(code string) {
+	if p.permissive {
+		if p.name == "python" && !pythonNetwork.MatchString(code) {
+			return // it may still edit a file that has such calls
+		}
+		if code = codeLocal.ReplaceAllString(code, ""); codeOpens.MatchString(code) {
+			if codeSends.MatchString(code) {
+				p.why(network)
+			}
+			p.fetches++
+		}
+		return
+	}
 	code = codeLocal.ReplaceAllString(code, "")
 	code = codeGets.ReplaceAllStringFunc(code, func(get string) string {
 		if p.fixed(codeGets.FindStringSubmatch(get)[2]) {

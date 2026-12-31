@@ -100,13 +100,13 @@ func TestLinksAndBranches(t *testing.T) {
 }
 
 func FuzzCheck(f *testing.F) {
-	for _, file := range []string{"ask.txt", "run.txt", "hard.txt", "fresh.txt", "fresh2.txt", "review.txt"} {
+	for _, file := range []string{"ask.txt", "run.txt", "hard.txt", "fresh.txt", "fresh2.txt", "review.txt", "permissive_ask.txt", "permissive_run.txt"} {
 		for _, l := range lines(f, file) {
 			f.Add(strings.ReplaceAll(l, `\n`, "\n"))
 		}
 	}
 	f.Fuzz(func(t *testing.T, command string) {
-		for _, r := range Check(command, here).Reasons {
+		for _, r := range append(Check(command, here).Reasons, Check(command, permissive(here)).Reasons...) {
 			if strings.HasPrefix(r.Message, "the check failed") {
 				t.Fatal(r)
 			}

@@ -35,6 +35,10 @@ type Options struct {
 	// Commands that send data out still ask. The agent can still write data into an address itself,
 	// so leave this off if it sees private data and also text from strangers.
 	AllowWebReads bool
+
+	// Mode is Careful by default. Permissive is for agents that work on their own, and always allows web reads.
+	// An unknown mode asks about every command.
+	Mode Mode
 }
 
 // Reason says why a command should ask.
@@ -72,6 +76,7 @@ const (
 	maxDepth  = 20
 	maxWords  = 20_000 // that one check looks at
 	maxTurns  = 32     // of a loop, or ways to fill in the variables of a command
+	moreTurns = 256    // in the permissive mode
 )
 
 // Check judges a bash command. A command that it cannot parse asks.
@@ -92,6 +97,10 @@ func Check(command string, o Options) (result Result) {
 			result.Asked = c.asked
 		}
 	}()
+	if o.Mode != Careful && o.Mode != Permissive {
+		c.ask("", fmt.Sprintf("the mode %q is unknown", o.Mode))
+		return
+	}
 	if len(command) > maxLength {
 		c.ask("", "the command is too long to check")
 		return
@@ -99,16 +108,22 @@ func Check(command string, o Options) (result Result) {
 	if strings.Contains(command, "$\\\n") {
 		c.ask("", "splits an expansion over two lines")
 	}
-	st := &state{cwds: []string{c.dir}, vars: map[string]variable{}, funcs: map[string]*function{}}
+	st := &state{cwds: []string{c.start}, vars: map[string]variable{}, funcs: map[string]*function{}}
 	c.script(st, command)
 	for _, f := range c.functions {
 		if !f.called {
-			c.stmt(st.copy(), f.body)
+			inner := st.copy()
+			if c.permissive { // what it would receive is not private, but it could still be any path
+				for _, name := range strings.Fields("@ 1 2 3 4 5 6 7 8 9") {
+					inner.vars[name] = variable{[]string{unknown + dull}, name == "@"}
+				}
+			}
+			c.stmt(inner, f.body)
 		}
 	}
 
 	// A page that is saved could be run later.
-	if c.fetched && c.wrote {
+	if c.fetched && c.wrote && !c.permissive {
 		c.ask("", "reads from the web and writes a file")
 	}
 	return
@@ -118,10 +133,20 @@ var errComplex = errors.New("too complex")
 
 type checker struct {
 	dir, home string
+	start     string
 	places    map[string]place // where each path leads
 	writable  []string
 	windows   bool
 	webReads  bool
+
+	permissive bool
+	turns      int
+	scratch    []string          // temporary folders
+	texts      map[string]string // files that this command wrote with a known text
+	made       []string          // folders that this command makes
+	downloads  []string          // files that this command saves from the web
+	fetches    int               // programs so far that read from the web
+	filtered   bool              // only harmless lines of the output are shown
 
 	reasons   []Reason
 	depth     int
@@ -146,6 +171,19 @@ type state struct {
 
 	piped    bool // the input comes from another program
 	farInput bool // that program names paths outside the project
+
+	text      string // of that input, for a command on another machine
+	textKnown bool
+	noInput   bool // that program prints at most an empty line
+	limit     limit
+	web       bool                // the input comes from the web
+	branches  map[string][]string // that each repository may be on, if the command switched, with "" for the one before
+	stayed    []string            // the folders before a cd that may have failed
+	strict    bool                // set -e
+	succeeded struct {            // the same and the folder, if the last a && b worked
+		branches map[string][]string
+		cwds     []string
+	}
 }
 
 // variable holds every value that a variable may have, or the elements of an array.
@@ -161,14 +199,14 @@ type function struct {
 
 func (s *state) copy() *state {
 	next := *s
-	next.vars, next.funcs = maps.Clone(s.vars), maps.Clone(s.funcs)
+	next.vars, next.funcs, next.branches = maps.Clone(s.vars), maps.Clone(s.funcs), maps.Clone(s.branches)
 	return &next
 }
 
 // merge is for when only one of these states will be the real one.
 func (s *state) merge(others ...*state) {
 	for _, o := range others {
-		s.cwds, s.prev = union(s.cwds, o.cwds), union(s.prev, o.prev)
+		s.cwds, s.prev, s.stayed = union(s.cwds, o.cwds), union(s.prev, o.prev), union(s.stayed, o.stayed)
 		for name, v := range o.vars {
 			mine := s.vars[name]
 			s.vars[name] = variable{union(mine.values, v.values), mine.array || v.array}
@@ -176,6 +214,7 @@ func (s *state) merge(others ...*state) {
 		for name, f := range o.funcs {
 			s.funcs[name] = f
 		}
+		s.mergeBranches(o)
 	}
 }
 
@@ -193,7 +232,10 @@ func union(a, b []string) []string {
 }
 
 func newChecker(o Options) *checker {
-	c := &checker{visited: map[*syntax.Stmt]bool{}, webReads: o.AllowWebReads}
+	c := &checker{visited: map[*syntax.Stmt]bool{}, webReads: o.AllowWebReads || o.Mode == Permissive, permissive: o.Mode == Permissive, turns: maxTurns, texts: map[string]string{}}
+	if c.permissive {
+		c.turns = moreTurns
+	}
 	home := o.Home
 	if home == "" {
 		home, _ = os.UserHomeDir()
@@ -205,9 +247,16 @@ func newChecker(o Options) *checker {
 		}
 	}
 	c.dir, c.home = c.clean(o.Dir), c.clean(home)
+	c.start = c.dir
 	for _, w := range []string{"/tmp", "/private/tmp", "/var/tmp", "/var/folders", "/private/var/folders", c.clean(os.TempDir())} {
 		if !within(w, c.home) { // or the whole home folder would be a temporary one
 			c.writable = append(c.writable, w)
+		}
+	}
+	c.scratch = slices.Clone(c.writable)
+	if c.permissive && !c.windows && c.dir != "" { // the whole repository is the project, even from a folder inside it
+		if top, _, _ := repository(c.dir); top != "" && !within(top, c.home) {
+			c.dir = top
 		}
 	}
 	for _, w := range o.Writable {
@@ -304,23 +353,59 @@ func (c *checker) stmt(st *state, s *syntax.Stmt) {
 	if s.Background {
 		st = st.copy()
 	}
-	in := input{piped: st.piped, far: st.farInput}
+	in := input{piped: st.piped, far: st.farInput, empty: st.noInput, text: st.text, known: st.textKnown}
 	for _, r := range s.Redirs {
+		if c.permissive && r.Op != syntax.Hdoc && r.Op != syntax.DashHdoc && r.Op != syntax.WordHdoc && bare(s.Cmd) {
+			if to := c.one(st, r.Word); isKnown(to) && strings.HasPrefix(to, "/dev/tcp/") {
+				continue
+			}
+		}
 		c.redirect(st, r, &in)
+	}
+	if c.permissive {
+		if file, text := c.writesText(st, s); file != "" {
+			defer func() { c.texts[file] = text }()
+		}
+		before := c.fetches
+		defer func() {
+			if c.fetches > before || st.web {
+				c.keepOutput(st, s.Redirs)
+			}
+		}()
 	}
 	switch cmd := s.Cmd.(type) {
 	case *syntax.CallExpr:
 		c.call(st, cmd, in)
 	case *syntax.BinaryCmd:
 		if cmd.Op != syntax.Pipe && cmd.Op != syntax.PipeAll {
+			stayed := st.stayed
 			c.stmt(st, cmd.X)
 			then := st.copy()
+			if cmd.Op == syntax.AndStmt {
+				then.stayed = stayed // it only runs if every cd before it worked
+			}
+			if left, ok := cmd.X.Cmd.(*syntax.BinaryCmd); ok && left.Op == syntax.AndStmt && cmd.Op == syntax.AndStmt {
+				then.branches = maps.Clone(st.succeeded.branches)
+				if c.permissive {
+					then.cwds = st.succeeded.cwds
+				}
+			}
 			c.stmt(then, cmd.Y)
 			st.merge(then)
+			if cmd.Op == syntax.OrStmt && leaves(cmd.Y) {
+				st.stayed = stayed
+			}
+			st.succeeded.branches, st.succeeded.cwds = then.branches, then.cwds
 			return
 		}
+		before, filtered := c.fetches, c.filtered
+		c.filtered = c.permissive && (filtered || c.filters(st, cmd.Y))
 		c.stmt(st.copy(), cmd.X)
+		c.filtered = filtered
 		right := st.copy()
+		right.text, right.textKnown = "", false
+		right.noInput = bare(cmd.X.Cmd) && len(cmd.X.Redirs) == 0
+		right.web = st.web || c.fetches > before
 		right.piped, right.farInput = true, st.farInput || c.far(st, cmd.X)
 		c.stmt(right, cmd.Y)
 	case *syntax.Subshell:
@@ -398,7 +483,7 @@ func (c *checker) loop(st *state, cmd *syntax.ForClause) {
 	if len(turns) == 0 {
 		turns = []string{unknown}
 	}
-	if len(turns) > maxTurns {
+	if len(turns) > c.turns {
 		panic(errComplex)
 	}
 	turn := st.copy()
@@ -414,6 +499,7 @@ type input struct {
 	far   bool
 	text  string // of a here-document
 	known bool
+	empty bool // nothing comes in
 }
 
 func (c *checker) withInput(st *state, in input) *state {
@@ -444,7 +530,12 @@ func (c *checker) redirect(st *state, r *syntax.Redirect, in *input) {
 	}
 	for _, a := range c.word(st, r.Word) {
 		if r.Op == syntax.RdrIn {
-			in.piped = true
+			in.piped, in.empty = true, a.s == "/dev/null"
+			if len(st.cwds) == 1 && len(st.stayed) == 0 && c.permissive {
+				if text, ok := c.texts[c.fullPath(st, a.s)]; ok {
+					in.text, in.known = text, true
+				}
+			}
 			in.far = in.far || c.outside(st, a.s)
 			c.secret("", a)
 			if strings.HasPrefix(a.s, "/dev/tcp/") || strings.HasPrefix(a.s, "/dev/udp/") {
@@ -486,10 +577,13 @@ func (c *checker) assign(st *state, a *syntax.Assign) {
 		}
 	}
 	for _, v := range values {
+		if c.permissive && daemons[name] && v != "" && !strings.HasPrefix(v, "unix:") {
+			c.ask(name, remote)
+		}
 		if name == "HUSKY" && v == "0" {
 			c.ask(name, noHooks)
 		}
-		if loads(name, v) {
+		if loads(name, v) && !c.ownLibraries(st, name, v) {
 			c.ask(name, "makes other programs run code")
 		}
 	}
@@ -520,7 +614,7 @@ func (c *checker) call(st *state, cmd *syntax.CallExpr, in input) {
 					next = append(next, one)
 				}
 			}
-			if ways = next; len(ways) > maxTurns {
+			if ways = next; len(ways) > c.turns {
 				panic(errComplex)
 			}
 		}
@@ -567,12 +661,16 @@ func (c *checker) simple(st *state, cmd *syntax.CallExpr, in input) {
 		}
 		c.stmt(inner, f.body)
 		f.active = false
+		st.branches, st.stayed, st.strict = inner.branches, inner.stayed, inner.strict
 		st.cwds, st.prev, st.vars = inner.cwds, inner.prev, inner.vars
 		return
 	}
 	if c.current == nil { // or it is part of one, such as in bash -c
 		c.current = c.certain(st, cmd, args, in)
 		defer func() { c.current = nil }()
+	}
+	if slices.ContainsFunc(args, func(a arg) bool { return strings.Contains(a.s, dull) }) {
+		c.fetches++ // what it prints or saves may come from the web
 	}
 	c.program(st, args, in)
 	if name := programName(args[0].s); name == "echo" || name == "printf" {
