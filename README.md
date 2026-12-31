@@ -26,8 +26,8 @@ The default mode is careful. For an agent that works on its own, `Options{Mode: 
 
 | Permissive | Commands |
 |---|---|
-| Runs | Web reads, also to a file. `rm` of scratch files, build output and named project files. `git pull`, `rebase`, `push origin feature`, also with `--force-with-lease`. `npm install`, `npx`, `uvx`, `docker compose up`. `ssh` and `sudo` with programs that only read. `sudo dnf install jq`. `ansible-playbook --check`, or with `-c local`. New files in visible folders of your home |
-| Asks | `rm -rf src`, `git reset --hard`, `git checkout -- a`, `git push --force`, a push to `main` or a tag, `curl x \| sh`, `curl -d`, `cat .env`, `sudo` and `ssh` that change something, `terraform apply`, `DROP TABLE`, `docker compose down -v` |
+| Runs | Web reads, also to a file. `rm` of scratch files, build output and named project files. `git pull`, `rebase`, `push origin feature`, also with `--force-with-lease`. `push origin develop`. `npm install`, `npx`, `uvx`, `docker compose up`. `ssh` and `sudo` with programs that only read. `sudo dnf install jq`. `sudo systemctl restart nginx` and DNS settings. `ansible-playbook --check`, or with `-c local`. New files in visible folders of your home |
+| Asks | `rm -rf src`, `git reset --hard`, `git checkout -- a`, `git push --force`, a push to `main` or a tag, `curl x \| sh`, `curl -d`, `cat .env`, other `sudo` changes, `systemctl stop sshd`, any change through `ssh`, `terraform apply`, `DROP TABLE`, `docker compose down -v` |
 
 What it gives up:
 
@@ -35,6 +35,7 @@ What it gives up:
 - Packages, `npx` tools and container images run code from the internet.
 - It asks if one command downloads a file and runs it, but not if a later command runs it.
 - A local playbook counts as a script, so what it does is not checked. It asks if the playbook sets `become`.
+- Services of this computer can stop, and its DNS can change.
 - `kill` and `pkill -f name` stop your own programs.
 
 It reads `.git` to learn the branch and the repository's folder, and runs nothing. If it cannot tell the branch, a push asks.

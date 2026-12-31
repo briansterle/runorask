@@ -178,6 +178,66 @@ func (p *call) withinLimit(command string) bool {
 	return ok
 }
 
+var (
+	serviceName = regexp.MustCompile(`^[\w@.:-]+$`)
+	otherUnit   = regexp.MustCompile(`\.(target|mount|automount|swap|slice|scope|device)$`)
+
+	// access are services that a person may need to get back in.
+	access = regexp.MustCompile(`(?i)^(sshd?|dropbear|networkmanager|networking|network|systemd-(networkd|logind|journald|udevd)|dbus(-broker)?|tailscaled?|wg-quick@.*|wireguard.*|firewalld|nftables|iptables|ufw|dhcpcd|wpa_supplicant|iwd|polkit|getty@.*)(\.(service|socket))?$`)
+
+	dnsSetting = regexp.MustCompile(`^[+-]?(ipv[46]\.(dns(-search|-options|-priority)?|ignore-auto-dns)|connection\.(dns-over-tls|mdns|llmnr|dnssec))$`)
+)
+
+// changesService reports whether a program changes a service or the DNS of this computer, which can be changed back.
+func (p *call) changesService(command string) bool {
+	if p.st.limit == elsewhere || (strings.Contains(command, "/") && !systemBin.MatchString(command)) || slices.ContainsFunc(p.args, func(a arg) bool { return !isKnown(a.s) || a.glob }) {
+		return false
+	}
+	switch p.name {
+	case "systemctl":
+		o := p.parse("-t --type -p --property --state -s --signal -H --host -M --machine --root --image")
+		if len(o.rest) == 0 || o.has("-H --host -M --machine --root --image -f --force") {
+			return false
+		}
+		return p.unit(o.rest[0], o.rest[1:])
+	case "service":
+		return len(p.args) == 2 && p.unit(p.args[1].s, []string{p.args[0].s})
+	case "resolvectl":
+		o := p.parse("-i --interface")
+		return len(o.rest) > 0 && in("dns domain dnsovertls dnssec default-route llmnr mdns nta revert flush-caches reset-statistics reset-server-features", o.rest[0])
+	case "nmcli":
+		words := p.args.texts()
+		if len(words) == 3 && in("device dev d", words[0]) && words[1] == "reapply" {
+			return true
+		}
+		if len(words) < 5 || !in("connection con c", words[0]) || !in("modify mod", words[1]) || len(words)%2 == 0 {
+			return false
+		}
+		for i := 3; i < len(words); i += 2 {
+			if !dnsSetting.MatchString(words[i]) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func (p *call) unit(action string, names []string) bool {
+	if in("daemon-reload reset-failed", action) {
+		return true
+	}
+	if !in("start stop restart try-restart reload reload-or-restart enable disable", action) || len(names) == 0 {
+		return false
+	}
+	for _, n := range names {
+		if !serviceName.MatchString(n) || otherUnit.MatchString(n) || (in("stop disable", action) && access.MatchString(n)) {
+			return false
+		}
+	}
+	return true
+}
+
 var awkPrints = regexp.MustCompile(`print[^;}\n]*>\s*[^"\s=\d]`)
 
 var shellText = regexp.MustCompile(`^-[a-z]*c[a-z]*$`)
@@ -1231,7 +1291,8 @@ func (p *call) pushes(st *state, args arglist) bool {
 		if name == "HEAD" || name == "@" {
 			targets = p.branchesAt(st)
 		}
-		if len(targets) == 0 || slices.ContainsFunc(targets, func(b string) bool { return p.shared(st, b) }) {
+		forced := slices.ContainsFunc(o.options, func(x option) bool { return strings.HasPrefix(x.name, "--force") })
+		if len(targets) == 0 || slices.ContainsFunc(targets, func(b string) bool { return (b != "develop" || forced) && p.shared(st, b) }) {
 			return false
 		}
 	}

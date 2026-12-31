@@ -55,6 +55,9 @@ func (c *checker) program(st *state, args arglist, in input) {
 	}
 	p := &call{c, st, name, args[1:], in}
 	if c.permissive {
+		if p.changesService(args[0].s) {
+			return
+		}
 		if st.limit != free && !p.withinLimit(args[0].s) {
 			p.why(st.limit.why())
 			return

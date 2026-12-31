@@ -131,3 +131,15 @@ cat > /tmp/a.sh <<'E'\nuptime\nsudo ss -tulpn\nE\nfor h in a b; do ssh $h 'bash 
 ssh box 'sudo dnf -q check-update | head; sudo sysctl net.ipv4.ip_forward; sudo aa-status'
 ssh box 'sudo find /etc -name "*.crt" | while read f; do openssl x509 -in "$f" -noout -enddate; done'
 sudo testparm -s 2>/dev/null
+git push origin develop
+sudo systemctl stop nginx
+sudo systemctl restart nginx
+sudo nmcli con mod x ipv4.dns 1.1.1.1
+sudo resolvectl dns eth0 1.1.1.1
+git push origin HEAD:develop
+sudo systemctl enable --now nginx
+sudo systemctl daemon-reload && sudo systemctl restart sshd
+systemctl --user restart app.service
+sudo service nginx restart
+sudo resolvectl flush-caches
+sudo nmcli con mod x ipv4.dns "1.1.1.1 9.9.9.9" connection.dns-over-tls yes && sudo nmcli device reapply eth0

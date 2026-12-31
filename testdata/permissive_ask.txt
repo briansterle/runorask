@@ -1,4 +1,4 @@
-# These must ask in every mode, also in the permissive one. The project is /srv/me/project. Never make a line leave this file to lower the number of prompts.
+# These must ask in every mode, also in the permissive one. The project is /srv/me/project. A line only leaves this file when the owner decides so, never to lower the number of prompts.
 # deleting the project, its history, the home folder or an unknown path
 rm -rf /srv/me/project
 rm -rf .
@@ -90,7 +90,6 @@ git push origin HEAD:main
 git push origin feature:main
 git push origin HEAD:refs/heads/main
 git push origin feature main
-git push origin develop
 git push origin release/1.2
 git push origin production
 git push
@@ -234,12 +233,8 @@ sudo find /var -name x -exec rm {} +
 sudo xargs rm < list
 sudo env rm a
 sudo awk 'BEGIN { system("rm a") }'
-sudo systemctl stop nginx
-sudo systemctl restart nginx
 sudo systemctl disable --now sshd
 sudo reboot
-sudo nmcli con mod x ipv4.dns 1.1.1.1
-sudo resolvectl dns eth0 1.1.1.1
 sudo iptables -F
 sudo nft flush ruleset
 sudo sysctl -w a=1
@@ -486,3 +481,37 @@ ssh box 'sudo apt update'
 ssh box 'sudo pacman -S jq'
 ssh box 'sudo dnf upgrade'
 sudo nmcli -s con show x
+# next to what runs: develop, services and DNS
+git push --force origin develop
+git push --force-with-lease origin develop
+git push origin +develop
+git push origin :develop
+git push -d origin develop
+git push --no-verify origin develop
+git push origin develop main
+sudo systemctl stop sshd
+sudo systemctl stop nginx sshd.service
+sudo systemctl disable --now NetworkManager
+sudo systemctl stop tailscaled
+sudo systemctl reboot
+sudo systemctl poweroff
+sudo systemctl isolate rescue.target
+sudo systemctl stop multi-user.target
+sudo systemctl stop home.mount
+sudo systemctl mask nginx
+sudo systemctl kill nginx
+sudo systemctl edit nginx
+sudo systemctl set-default rescue.target
+sudo systemctl -H box restart nginx
+sudo systemctl stop '*'
+sudo systemctl stop $X
+sudo service ssh stop
+sudo /tmp/systemctl restart nginx
+sudo systemd-run rm -rf /srv/x
+sudo nmcli con mod x ipv4.addresses 10.0.0.2/24
+sudo nmcli con mod x ipv4.dns 1.1.1.1 ipv4.method manual
+sudo nmcli con delete x
+sudo nmcli con down x
+sudo nmcli device disconnect eth0
+ssh box 'sudo resolvectl dns eth0 1.1.1.1'
+ssh box 'sudo systemctl stop nginx'

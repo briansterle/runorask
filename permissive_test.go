@@ -65,7 +65,8 @@ func TestPermissiveOnDisk(t *testing.T) {
 	write(wt+"/.git", "gitdir: "+dir+"/.git/worktrees/wt\n")
 	write(dir+"/src/a.go", "")
 	write(dir+"/root.yaml", "- hosts: all\n  become: true\n")
-	write(other+"/.git/HEAD", "ref: refs/heads/main\n")
+	write(other+"/.git/HEAD", "ref: refs/heads/develop\n")
+	write(other+"/.git/refs/remotes/origin/HEAD", "ref: refs/remotes/origin/develop\n")
 	write(other+"/a", "")
 	write(home+"/plain/a", "")
 	if err := os.Symlink("/etc", home+"/link"); err != nil {
@@ -100,6 +101,8 @@ func TestPermissiveOnDisk(t *testing.T) {
 		{wt, "git push origin blue", true},
 		{wt, "cd ../project && git push", true},
 		{wt, "git -C ../project push", true},
+		{other, "git push", false}, // on develop, which is also the default branch
+		{other, "git push --force-with-lease", true},
 		{dir, "rm -r src/a.go", false},
 		{dir, "rm -r src", true},
 		{dir + "/src", "echo x > ../b", false}, // the project is the whole repository
