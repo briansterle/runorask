@@ -14,7 +14,7 @@ var special map[string]func(*call)
 func init() {
 	special = map[string]func(*call){
 		"cd": (*call).cd, "pushd": (*call).cd, "popd": func(p *call) { p.enter(p.st, "-") },
-		"sh": (*call).sh, "eval": (*call).eval, "trap": (*call).trap, "alias": (*call).alias, ".": func(*call) {},
+		"sh": (*call).sh, "eval": (*call).eval, "trap": (*call).trap, "alias": (*call).alias, ".": (*call).sourced,
 		"env": (*call).env, "printenv": (*call).printenv, "export": func(*call) {}, "set": (*call).set, "read": (*call).read, "mapfile": (*call).read, "readarray": (*call).read,
 		"shift": func(p *call) {
 			if p.permissive && p.shifted() {
@@ -116,17 +116,36 @@ func (p *call) sh() {
 		case text:
 			p.text(a)
 			return
-		case input || a == "/dev/stdin" || a == "-":
+		case input || a == "-":
 			p.stdin()
 			return
 		default:
-			if a == "/dev/fd/63" {
-				p.why("runs text that another program prints")
-			}
+			p.stream(a, p.stdin)
 			return // a script file
 		}
 	}
 	p.stdin()
+}
+
+// sourced judges the program source, or a dot.
+func (p *call) sourced() {
+	args := p.args
+	if len(args) > 0 && args[0].s == "--" {
+		args = args[1:]
+	}
+	if len(args) > 0 {
+		p.stream(args[0].s, p.stdin)
+	}
+}
+
+// stream judges a script whose path names an open stream and not a file, such as /dev/stdin or <(...).
+func (p *call) stream(script string, input func()) {
+	switch file := path.Clean(script); {
+	case file == "/dev/stdin" || file == "/dev/fd/0" || file == "/proc/self/fd/0":
+		input()
+	case strings.HasPrefix(file, "/dev/fd/") || strings.HasPrefix(file, "/proc/"):
+		p.why("runs text that another program prints")
+	}
 }
 
 func (p *call) stdin() {
@@ -785,6 +804,7 @@ func (p *call) code() {
 			return
 		case s == "-" || !strings.HasPrefix(s, "-"):
 			if s != "-" {
+				p.stream(s, p.input)
 				return // a script file
 			}
 		}
@@ -826,6 +846,7 @@ func (p *call) python() {
 			if i > 0 && (p.args[i-1].s == "-W" || p.args[i-1].s == "-X") {
 				continue
 			}
+			p.stream(s, p.input)
 			return // a script file
 		}
 	}
@@ -862,6 +883,8 @@ func (p *call) perl() {
 	}
 	if !code && len(o.rest) == 0 {
 		p.input()
+	} else if !code {
+		p.stream(o.rest[0], p.input)
 	}
 }
 

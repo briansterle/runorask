@@ -203,3 +203,19 @@ echo $AWS_SECRET_ACCESS_KEY
 # not bash
 cat 'unclosed; rm b
 if true
+source <(echo rm -rf /srv/me)
+. /dev/stdin <<< 'rm -rf /srv/me'
+echo 'rm -rf /srv/me' | . /dev/stdin
+source -- <(echo rm -rf x)
+echo rm -rf x | . -- /dev/stdin
+echo rm -rf x | source /dev/fd/0
+echo rm -rf x | . /proc/self/fd/0
+echo rm -rf x | bash /dev/fd/0
+echo rm -rf x | bash /proc/self/fd/0
+bash /dev/fd/3 3< <(echo rm -rf x)
+. /dev/fd/3 3< <(echo rm -rf x)
+echo x | python3 /dev/stdin
+echo x | python3 /dev/fd/0
+python3 <(echo x)
+echo x | node /dev/stdin
+echo x | perl /dev/stdin

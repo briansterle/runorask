@@ -120,3 +120,8 @@ for f in src/*.ts; do mv "$f" "${f%.ts}.tsx"; done
 FOO=1 BAR=2 npm test
 timeout 60 npm test
 time go test ./...
+source .venv/bin/activate
+. /dev/stdin <<< 'ls'
+bash -- scripts/check.sh
+python3 /dev/stdin <<< 'print(1)'
+perl scripts/count.pl a.txt
